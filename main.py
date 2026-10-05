@@ -39,7 +39,7 @@ class TimerApp(QWidget):
         self.end_sound_options = QComboBox(self)
 
         self.warning_bfr_end_check = QCheckBox(self)
-        self.warning_bf_end_options = QComboBox(self)
+        self.warning_bfr_end_options = QComboBox(self)
 
         self.background_noise_check = QCheckBox(self)
         self.background_noise_options = QComboBox(self)
@@ -64,29 +64,25 @@ class TimerApp(QWidget):
         main_layout = QVBoxLayout()
         self.setLayout(main_layout)
 
-        self.colon.setText(":")
-        self.colon2.setText(":")
-
         self.start_and_pause_btn.setIcon(QIcon(ICON_PATH)) #! Placeholder
         self.cancel_btn.setIcon(QIcon(ICON_PATH)) #! Placeholder
-        self.start_and_pause_btn.setText(">") #! Placeholder
-        self.cancel_btn.setText("x") #! Placeholder
+        self.start_and_pause_btn.setText(">") #! Temp
+        self.cancel_btn.setText("x") #! Temp
 
         self.hours_field.setPlaceholderText("00")
         self.minutes_field.setPlaceholderText("00")
         self.seconds_field.setPlaceholderText("00")
+        self.colon.setText(":")
+        self.colon2.setText(":")
 
         digits_layout = QHBoxLayout()
         self.add_widget_to_layout(layout=digits_layout, widgets=[self.hours_field, self.colon, self.minutes_field, self.colon2, self.seconds_field])
-        main_layout.addLayout(digits_layout)
-
+        
         #* Sets a regular expression for all three fields (hours, minutes, seconds)
         self.set_regex()
 
-
         buttons_layout = QHBoxLayout()
         self.add_widget_to_layout(layout=buttons_layout, widgets=[self.cancel_btn, self.start_and_pause_btn])
-        main_layout.addLayout(buttons_layout)
 
         options_layout = QVBoxLayout()
 
@@ -97,36 +93,43 @@ class TimerApp(QWidget):
 
         warning_layout = QHBoxLayout()
         self.warning_bfr_end_check.setText("Warning notif before end of timer")
-        self.warning_bf_end_options.addItems(["No warning", "30sec", "1min", "5min", "15min", "30min"])
-        self.add_widget_to_layout(layout=warning_layout, widgets=[self.warning_bfr_end_check, self.warning_bf_end_options])
+        self.warning_bfr_end_options.addItems(["5min", "10min", "20min"])
+        self.add_widget_to_layout(layout=warning_layout, widgets=[self.warning_bfr_end_check, self.warning_bfr_end_options])
 
         background_noise_layout = QHBoxLayout()
         self.background_noise_check.setText("Background noise")
         self.background_noise_options.addItems(["x", "y", "z"])
         self.add_widget_to_layout(layout=background_noise_layout, widgets=[self.background_noise_check, self.background_noise_options])
 
-        options_layout.addLayout(end_sound_layout)
-        options_layout.addLayout(warning_layout)
-        options_layout.addLayout(background_noise_layout)
+        #* Adds all three optional settings into one layout/container.
+        #* First they're added them this container, then the container is added to the main layout
+        self.add_layout_to_layout(parent_layout=options_layout, child_layouts=[end_sound_layout, warning_layout, background_noise_layout])
 
-        main_layout.addLayout(options_layout)
+        #* This puts everything into their respective places
+        self.add_layout_to_layout(parent_layout=main_layout, child_layouts=[digits_layout, buttons_layout, options_layout])
 
-
-        #TODO: ADD LAYOUT-TO-LAYOUT HELPER
-    
+        #TODO When initializing the UI, cancel should be deactivated
+        # and the start button only with lower opacity. if clicked and there is nothing
+        # then it highlights red the digits fields
         self.start_and_pause_btn.clicked.connect(self.start_timer)
-
         self.timer.timeout.connect(self.update_display_time)
 
 
   
     @staticmethod
-    def add_widget_to_layout(layout: QVBoxLayout | QHBoxLayout, widgets: list):
+    def add_widget_to_layout(layout: QVBoxLayout | QHBoxLayout, widgets: list[QPushButton | QCheckBox | QComboBox]):
         for widget in widgets:
             layout.addWidget(widget)
 
 
+    @staticmethod
+    def add_layout_to_layout(parent_layout: QVBoxLayout | QHBoxLayout, child_layouts: list[QVBoxLayout | QHBoxLayout]):
+        for layout in child_layouts:
+            parent_layout.addLayout(layout)
+
+
     def start_timer(self):
+        #TODO Check if null
         h, m, s = (int(field.text()) if field.text() else 0 for field in (self.hours_field, self.minutes_field, self.seconds_field))
         self.time.setHMS(h, m, s)
         self.timer.start()
