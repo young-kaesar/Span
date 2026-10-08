@@ -11,12 +11,11 @@ from PyQt6.QtGui import QIcon, QRegularExpressionValidator
 from PyQt6.QtCore import (
     QRegularExpression, QTime, QTimer, QUrl, pyqtSignal
 )
-from PyQt6.QtMultimedia import QSoundEffect
-
+from PyQt6.QtMultimedia import QSoundEffect, QMediaDevices
 
 PARENT_DIR = Path(__file__).resolve().parent.parent
 ICON_PATH = f"{PARENT_DIR}/static/icons/temp-icon.svg"
-SAMPLE_ALARM_PATH = f"{PARENT_DIR}/static/audio/alarms/sample.wav"
+SAMPLE_ALARM_PATH = f"{PARENT_DIR}/static/audio/alarms/fixed.wav"
 
 
 #* Logic of the additional options:
@@ -86,6 +85,13 @@ class TimerApp(QWidget):
         #! Placeholder / Temp
         src = QUrl.fromLocalFile(SAMPLE_ALARM_PATH)
         self.alarm_sound.setSource(src)
+        
+        self.alarm_sound.setAudioDevice(QMediaDevices.defaultAudioOutput())
+        #! Temp
+        print(Path(SAMPLE_ALARM_PATH).exists())
+        self.alarm_sound.statusChanged.connect(
+            lambda: print("status:", self.alarm_sound.status())
+)
         self.alarm_sound.setLoopCount(-2) #* Infinite loop
 
 
@@ -223,6 +229,12 @@ class TimerApp(QWidget):
             self.alarm_signal.emit() #* This changes to the alarm page
             print("ENDED") #! TEMP
             self.alarm_sound.play() #! Placeholder
+            print(
+                self.alarm_sound.isPlaying(),
+                self.alarm_sound.volume(),
+                self.alarm_sound.isMuted(),
+                self.alarm_sound.status(),
+            )
             return
 
     
