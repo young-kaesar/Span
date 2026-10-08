@@ -1,6 +1,13 @@
 import pytest
 from PyQt6.QtCore import Qt
-from main import TimerApp
+from src.main import MainWindow, TimerApp, AlarmPage
+
+
+@pytest.fixture
+def main_window(qtbot):
+    main_win = MainWindow()
+    qtbot.addWidget(main_win)
+    return main_win
 
 
 @pytest.fixture
@@ -23,3 +30,12 @@ def get_fields(win):
 #* The bot presses the start button of the actual app, which is programmed to start/resume the timer
 def press_start(qtbot, win):
     qtbot.mouseClick(win.start_and_pause_btn, Qt.MouseButton.LeftButton)
+
+
+def press_cancel(qtbot, win):
+    qtbot.mouseClick(win.cancel_btn, Qt.MouseButton.LeftButton)
+
+
+def tick(win, n=1):
+    for _ in range(n):
+        win.update_display_time()
