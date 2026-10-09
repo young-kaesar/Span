@@ -1,0 +1,21 @@
+import pytest
+from src.config import ALARM_SOUNDS
+from PyQt6.QtCore import QUrl
+
+
+@pytest.mark.parametrize("label, path", ALARM_SOUNDS.items(), ids=list(ALARM_SOUNDS))
+def test_default_alarm_files_exists(label, path):
+    assert path.exists()
+    assert path.is_file()
+
+
+@pytest.mark.parametrize("label, path", ALARM_SOUNDS.items(), ids=list(ALARM_SOUNDS))
+def test_alarm_file_is_wav(label, path):
+    assert path.suffix == ".wav"
+
+
+def test_select_alarm_sound_changes_source(window):
+    #* Assigning the second alarm audio 
+    label, path = list(ALARM_SOUNDS.items())[1]
+    window.alarm_sound_options.setCurrentText(label)
+    assert window.alarm_sound.source() == QUrl.fromLocalFile(str(path))

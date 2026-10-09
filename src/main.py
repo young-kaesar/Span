@@ -1,7 +1,8 @@
 import sys
 from . import helpers
-from pathlib import Path
+from.config import ALARM_SOUNDS
 from datetime import datetime
+from pathlib import Path
 
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushButton,
@@ -9,25 +10,25 @@ from PyQt6.QtWidgets import (
     )
 from PyQt6.QtGui import QIcon, QRegularExpressionValidator
 from PyQt6.QtCore import (
-    QRegularExpression, QTime, QTimer, QUrl, pyqtSignal
+    QRegularExpression, QTime, QTimer, QUrl, pyqtSignal, QStandardPaths
 )
 from PyQt6.QtMultimedia import QSoundEffect, QMediaDevices
 
-PARENT_DIR = Path(__file__).resolve().parent.parent
-ICON_PATH = f"{PARENT_DIR}/static/icons/temp-icon.svg"
-SAMPLE_ALARM_PATH = f"{PARENT_DIR}/static/audio/alarms/fixed.wav"
+PARENT_DIR = Path(__file__).resolve().parent.parent #! TEMP
+ICON_PATH = f"{PARENT_DIR}/static/icons/temp-icon.svg" #! TEMP
 
 
 #* Logic of the additional options:
 #* Alarm sound is the only checked by default
 #*      there should be some 5 default sounds and the sixth user can upload
 #*      if the file is invalid, a small pop up (not page switch) shows up
+#*      For user audio if mp3 then convert to wav
 
 
-#TODO: test changing alarms sounds with the default 
+#* Background sound should have a slider to control the volume
 
 
-#> ―――――――――――――――――――――――――――――― Timer App Main Page ――――――――――――――――――――――――――――――
+#> ―――――――――――――――――――――――――――――― Timer Page ――――――――――――――――――――――――――――――
 
 class TimerApp(QWidget):
     alarm_signal = pyqtSignal()
@@ -76,22 +77,25 @@ class TimerApp(QWidget):
 
         self.cancel_btn.setDisabled(True)
 
-        self.alarm_sound_checkbox.setChecked(True)
-
         self.start_and_pause_btn.clicked.connect(self.start_timer)
         self.cancel_btn.clicked.connect(self.clear_timer)
+
         self.timer.timeout.connect(self.update_display_time)
-        
+
+        self.alarm_sound_checkbox.checkStateChanged.connect(self.mute_or_unmute_alarm_sound)
+        self.alarm_sound_checkbox.setChecked(True)
+        self.alarm_sound_options.currentIndexChanged.connect(self.change_alarm_sound)
+
         #! Placeholder / Temp
-        src = QUrl.fromLocalFile(SAMPLE_ALARM_PATH)
+        src = QUrl.fromLocalFile(str(ALARM_SOUNDS["sample1"]))
         self.alarm_sound.setSource(src)
         
         self.alarm_sound.setAudioDevice(QMediaDevices.defaultAudioOutput())
         #! Temp
-        print(Path(SAMPLE_ALARM_PATH).exists())
-        self.alarm_sound.statusChanged.connect(
-            lambda: print("status:", self.alarm_sound.status())
-)
+        # print(Path(SAMPLE_ALARM_PATH).exists())
+        # self.alarm_sound.statusChanged.connect(
+        #     lambda: print("status:", self.alarm_sound.status())
+        # )
         self.alarm_sound.setLoopCount(-2) #* Infinite loop
 
 
@@ -137,7 +141,12 @@ class TimerApp(QWidget):
 
         alarm_sound_layout = QHBoxLayout()
         self.alarm_sound_checkbox.setText("Alarm Sound")
-        self.alarm_sound_options.addItems(["x", "y", "z"])
+        #* Adds both a label to the option, and attaches the file path
+        helpers.add_items_to_combo_box(
+            config_const=ALARM_SOUNDS,
+            combo_box=self.alarm_sound_options
+        )
+
         helpers.add_widget_to_layout(
             layout=alarm_sound_layout,
             widgets=[
@@ -158,7 +167,7 @@ class TimerApp(QWidget):
         )
 
         background_sounds_layout = QHBoxLayout()
-        self.background_sounds_checkbox.setText("Background sounds")
+        self.background_sounds_checkbox.setText("Background sound")
         self.background_sounds_options.addItems(["x", "y", "z"])
         helpers.add_widget_to_layout(
             layout=background_sounds_layout,
@@ -190,7 +199,7 @@ class TimerApp(QWidget):
 
         #TODO STYLE: The start button by default should have a lower opacity, but no disabled
         # Bc if user clicks on it without input, a red highlight displays on the digits fields
-
+        self.x()
                  
 
     def start_timer(self): 
@@ -229,12 +238,12 @@ class TimerApp(QWidget):
             self.alarm_signal.emit() #* This changes to the alarm page
             print("ENDED") #! TEMP
             self.alarm_sound.play() #! Placeholder
-            print(
-                self.alarm_sound.isPlaying(),
-                self.alarm_sound.volume(),
-                self.alarm_sound.isMuted(),
-                self.alarm_sound.status(),
-            )
+            # print(
+            #     self.alarm_sound.isPlaying(),
+            #     self.alarm_sound.volume(),
+            #     self.alarm_sound.isMuted(),
+            #     self.alarm_sound.status(),
+            # )
             return
 
     
@@ -258,10 +267,29 @@ class TimerApp(QWidget):
 
     def repeat(self) -> None:
         time = self.last_time
-        print(f" LAST TIME: {time}")
         for field, value in zip(self.digits_fields, (time.hour(), time.minute(), time.second())):
             field.setText(f"{value:02d}")
         self.start_timer()
+
+
+    def mute_or_unmute_alarm_sound(self) -> None:
+        if self.alarm_sound_checkbox.isChecked():
+            self.alarm_sound.setMuted(False)
+        else:
+            self.alarm_sound.setMuted(True)
+
+    
+    def change_alarm_sound(self, index: int) -> None:
+            #* Within the combo box, each option (index) has a path attached to it
+            path = self.alarm_sound_options.itemData(index)
+            src = QUrl.fromLocalFile(path)
+            self.alarm_sound.setSource(src)
+    
+
+    #* Make uploads dir
+    def x(self):
+        app_data_path = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
+        print(app_data_path)
 
 #> ―――――――――――――――――――――――――――――― Alarm Page ――――――――――――――――――――――――――――――
 
@@ -271,6 +299,7 @@ class AlarmPage(QWidget):
 
     def __init__(self):
         super().__init__()
+        #* This timer is to connect to set_current_time, for a live clock of the current time
         self.alarm_page_timer = QTimer(self)
         self.alarm_page_timer.setInterval(1000)
         
@@ -283,16 +312,11 @@ class AlarmPage(QWidget):
         self.initAlarmPageUI()
 
 
-    def set_current_time(self):
-            self.current_time_value.setText(datetime.now().strftime("%H:%M"))
-
-
     def initAlarmPageUI(self):
         alarm_page_main_layout = QVBoxLayout()
         self.setLayout(alarm_page_main_layout)
         
         self.current_time_txt.setText("Current Time")
-        self.alarm_page_timer.start()
         current_time_layout = QVBoxLayout()
         helpers.add_widget_to_layout(
             layout=current_time_layout,
@@ -319,7 +343,20 @@ class AlarmPage(QWidget):
         self.repeat_btn.clicked.connect(self.repeat_btn_signal)
         self.stop_btn.clicked.connect(self.stop_btn_signal)
 
-#> ―――――――――――――――――――――――――――――― Main Window ――――――――――――――――――――――――――――――
+
+    def start_clock(self) -> None:
+        self.set_current_time()
+        self.alarm_page_timer.start()
+
+
+    def stop_clock(self) -> None:
+        self.alarm_page_timer.stop()
+        
+        
+    def set_current_time(self):
+        self.current_time_value.setText(datetime.now().strftime("%H:%M"))
+
+#> ―――――――――――――――――――――――――――――― Main Structure ――――――――――――――――――――――――――――――
 
 class MainWindow(QWidget):
     def __init__(self):
@@ -343,18 +380,18 @@ class MainWindow(QWidget):
 
 
     def show_alarm_page(self) -> None:
-        self.alarm_page.alarm_page_timer.start()
+        self.alarm_page.start_clock()
         self.stack.setCurrentWidget(self.alarm_page)
 
 
     def stop_timer(self) -> None:
-        self.alarm_page.alarm_page_timer.stop()
+        self.alarm_page.stop_clock()
         self.timer_page.alarm_sound.stop()
         self.stack.setCurrentWidget(self.timer_page)
         
 
     def repeat_timer(self) -> None:
-        self.alarm_page.alarm_page_timer.stop()
+        self.alarm_page.stop_clock()
         self.timer_page.alarm_sound.stop()
         self.stack.setCurrentWidget(self.timer_page)
         self.timer_page.repeat()

@@ -9,7 +9,7 @@ if TYPE_CHECKING:
         QCheckBox,
         QComboBox,
         QLineEdit,
-        QLabel
+        QLabel,
     )
 
 
@@ -37,3 +37,8 @@ def clear_all_fields(fields: list[QLineEdit]) -> None:
 def make_fields_read_only(fields: list[QLineEdit], read_only=True) -> None:
     for field in fields:
         field.setReadOnly(read_only)
+
+
+def add_items_to_combo_box(config_const: dict, combo_box: QComboBox) -> None:
+    for label, path in config_const.items():
+        combo_box.addItem(label, str(path))
