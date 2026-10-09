@@ -17,6 +17,9 @@ from PyQt6.QtMultimedia import QSoundEffect, QMediaDevices
 PARENT_DIR = Path(__file__).resolve().parent.parent #! TEMP
 ICON_PATH = f"{PARENT_DIR}/static/icons/temp-icon.svg" #! TEMP
 
+#* As the cancel button is deactivated by default, when there is text on the digit dialog,
+#* it should be activated, so it can just clear text 
+
 
 #* Logic of the additional options:
 #* Alarm sound is the only checked by default
@@ -24,6 +27,7 @@ ICON_PATH = f"{PARENT_DIR}/static/icons/temp-icon.svg" #! TEMP
 #*      if the file is invalid, a small pop up (not page switch) shows up
 #*      For user audio if mp3 then convert to wav
 
+#* The combo boxes should only appear if the checkbox is checked
 
 #* Background sound should have a slider to control the volume
 
