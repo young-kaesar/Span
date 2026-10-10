@@ -19,6 +19,13 @@ def test_zero_or_empty_fails_to_start(qtbot, window, h, m, s):
     assert not window.timer.isActive()
 
 
+def test_cancel_button_is_switches_on_off_dynamically(window):
+    assert not window.cancel_btn.isEnabled()
+    set_fields(window, s="03")
+    assert window.cancel_btn.isEnabled()
+    set_fields(window) #* All fields empty
+    assert not window.cancel_btn.isEnabled()
+
 
 @pytest.mark.parametrize(
     "txt_input, state",

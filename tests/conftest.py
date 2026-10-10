@@ -1,6 +1,6 @@
 import pytest
 from PyQt6.QtCore import Qt
-from src.main import MainWindow, TimerApp, AlarmPage
+from src.main import MainWindow, TimerApp
 
 
 @pytest.fixture

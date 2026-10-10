@@ -1,4 +1,4 @@
-import sys
+import sys, os
 from . import helpers
 from.config import ALARM_SOUNDS
 from datetime import datetime
@@ -6,30 +6,17 @@ from pathlib import Path
 
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushButton,
-    QLabel, QCheckBox, QComboBox, QStackedWidget
+    QLabel, QCheckBox, QComboBox, QStackedWidget, QFileDialog
     )
 from PyQt6.QtGui import QIcon, QRegularExpressionValidator
 from PyQt6.QtCore import (
-    QRegularExpression, QTime, QTimer, QUrl, pyqtSignal, QStandardPaths
+    QRegularExpression, QTime, QTimer, QUrl, pyqtSignal, QSettings, QStandardPaths,
+    QCoreApplication
 )
 from PyQt6.QtMultimedia import QSoundEffect, QMediaDevices
 
 PARENT_DIR = Path(__file__).resolve().parent.parent #! TEMP
 ICON_PATH = f"{PARENT_DIR}/static/icons/temp-icon.svg" #! TEMP
-
-#* As the cancel button is deactivated by default, when there is text on the digit dialog,
-#* it should be activated, so it can just clear text 
-
-
-#* Logic of the additional options:
-#* Alarm sound is the only checked by default
-#*      there should be some 5 default sounds and the sixth user can upload
-#*      if the file is invalid, a small pop up (not page switch) shows up
-#*      For user audio if mp3 then convert to wav
-
-#* The combo boxes should only appear if the checkbox is checked
-
-#* Background sound should have a slider to control the volume
 
 
 #> ―――――――――――――――――――――――――――――― Timer Page ――――――――――――――――――――――――――――――
@@ -39,6 +26,8 @@ class TimerApp(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.user_settings = "" #* Gets the obj from MainWindow
+
         self.hours_field = QLineEdit(self)
         self.minutes_field = QLineEdit(self)
         self.seconds_field = QLineEdit(self)
@@ -80,6 +69,10 @@ class TimerApp(QWidget):
         self.seconds_field.setValidator(QRegularExpressionValidator(regex_min_sec))   
 
         self.cancel_btn.setDisabled(True)
+        helpers.set_to_detect_input_in_fields(
+                    fields=self.digits_fields,
+                    slot=self.clear_fields_bfr_timer
+                )
 
         self.start_and_pause_btn.clicked.connect(self.start_timer)
         self.cancel_btn.clicked.connect(self.clear_timer)
@@ -89,17 +82,12 @@ class TimerApp(QWidget):
         self.alarm_sound_checkbox.checkStateChanged.connect(self.mute_or_unmute_alarm_sound)
         self.alarm_sound_checkbox.setChecked(True)
         self.alarm_sound_options.currentIndexChanged.connect(self.change_alarm_sound)
-
+    
         #! Placeholder / Temp
         src = QUrl.fromLocalFile(str(ALARM_SOUNDS["sample1"]))
         self.alarm_sound.setSource(src)
         
         self.alarm_sound.setAudioDevice(QMediaDevices.defaultAudioOutput())
-        #! Temp
-        # print(Path(SAMPLE_ALARM_PATH).exists())
-        # self.alarm_sound.statusChanged.connect(
-        #     lambda: print("status:", self.alarm_sound.status())
-        # )
         self.alarm_sound.setLoopCount(-2) #* Infinite loop
 
 
@@ -145,7 +133,7 @@ class TimerApp(QWidget):
 
         alarm_sound_layout = QHBoxLayout()
         self.alarm_sound_checkbox.setText("Alarm Sound")
-        #* Adds both a label to the option, and attaches the file path
+        #* Adds a label to each option, along with the file path for the file. These are only the defaults 
         helpers.add_items_to_combo_box(
             config_const=ALARM_SOUNDS,
             combo_box=self.alarm_sound_options
@@ -201,10 +189,18 @@ class TimerApp(QWidget):
             ]
         )
 
-        #TODO STYLE: The start button by default should have a lower opacity, but no disabled
-        # Bc if user clicks on it without input, a red highlight displays on the digits fields
-        self.x()
-                 
+        #TODO STYLE: If user clicks on start button without an input, a red highlight displays on the digits fields
+
+
+    #* When timer is not on, by default, cancel button is disabled. If user inputs anything,
+    #* then it sets the button enabled. And if the user manually clears the fields,
+    #* the button is disabled again
+    def clear_fields_bfr_timer(self):
+        if any(field.text() for field in self.digits_fields):
+            self.cancel_btn.setEnabled(True)
+            return
+        self.cancel_btn.setEnabled(False)
+
 
     def start_timer(self): 
         if self.timer.isActive():
@@ -242,12 +238,6 @@ class TimerApp(QWidget):
             self.alarm_signal.emit() #* This changes to the alarm page
             print("ENDED") #! TEMP
             self.alarm_sound.play() #! Placeholder
-            # print(
-            #     self.alarm_sound.isPlaying(),
-            #     self.alarm_sound.volume(),
-            #     self.alarm_sound.isMuted(),
-            #     self.alarm_sound.status(),
-            # )
             return
 
     
@@ -258,7 +248,7 @@ class TimerApp(QWidget):
         self.start_and_pause_btn.setText(">>>") #! TEMP, should set to the start icon again
 
 
-    def clear_timer(self):
+    def clear_timer(self) -> None:
         self.timer.stop()
         self.time = QTime()
         self.resume_ms = 1000
@@ -284,16 +274,11 @@ class TimerApp(QWidget):
 
     
     def change_alarm_sound(self, index: int) -> None:
-            #* Within the combo box, each option (index) has a path attached to it
+            #* Within the combo box options, each one has an index and path attached to it
             path = self.alarm_sound_options.itemData(index)
             src = QUrl.fromLocalFile(path)
             self.alarm_sound.setSource(src)
     
-
-    #* Make uploads dir
-    def x(self):
-        app_data_path = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
-        print(app_data_path)
 
 #> ―――――――――――――――――――――――――――――― Alarm Page ――――――――――――――――――――――――――――――
 
@@ -365,14 +350,21 @@ class AlarmPage(QWidget):
 class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
+        QCoreApplication.setOrganizationName("young-kaesar")
+        QCoreApplication.setApplicationName("Span")
+
+        self.user_settings = self.initUserSettings() 
+
         self.timer_page = TimerApp()
+        self.timer_page.user_settings = self.user_settings
+
         self.alarm_page = AlarmPage()
 
         self.stack = QStackedWidget(self)
         self.stack.addWidget(self.timer_page)
         self.stack.addWidget(self.alarm_page)
 
-        self.setWindowTitle("[TIMER]") #! Placeholder
+        self.setWindowTitle("Span")
         self.setWindowIcon(QIcon(ICON_PATH)) #! Placeholder
 
         main_layout = QVBoxLayout(self)
@@ -381,6 +373,15 @@ class MainWindow(QWidget):
         self.timer_page.alarm_signal.connect(self.show_alarm_page)
         self.alarm_page.stop_btn_signal.connect(self.stop_timer)
         self.alarm_page.repeat_btn_signal.connect(self.repeat_timer)
+
+
+    def initUserSettings(self) -> QSettings:
+        user_app_data_dir = QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.AppDataLocation
+        )
+        os.makedirs(user_app_data_dir, exist_ok=True)
+        config_path = os.path.join(user_app_data_dir, "config.ini")
+        return QSettings(config_path, QSettings.Format.IniFormat)
 
 
     def show_alarm_page(self) -> None:

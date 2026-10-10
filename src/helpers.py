@@ -29,6 +29,11 @@ def add_layout_to_layout(
         parent_layout.addLayout(layout)
 
 
+def set_to_detect_input_in_fields(fields: list[QLineEdit], slot) -> None:
+    for field in fields:
+        field.textChanged.connect(slot)
+
+
 def clear_all_fields(fields: list[QLineEdit]) -> None:
     for field in fields:
         field.clear()
