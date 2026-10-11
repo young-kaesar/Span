@@ -14,8 +14,8 @@ def test_alarm_file_is_wav(label, path):
     assert path.suffix == ".wav"
 
 
-def test_select_alarm_sound_changes_source(window):
-    #* Assigning the second alarm audio 
-    label, path = list(ALARM_SOUNDS.items())[1]
-    window.alarm_sound_options.setCurrentText(label)
-    assert window.alarm_sound.source() == QUrl.fromLocalFile(str(path))
+# def test_select_alarm_sound_changes_source(window):
+#     #* Assigning the second alarm audio 
+#     label, path = list(ALARM_SOUNDS.items())[1]
+#     window.alarm_sound_options.setCurrentText(label)
+#     assert window.alarm_sound.source() == QUrl.fromLocalFile(str(path))

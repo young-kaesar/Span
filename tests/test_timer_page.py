@@ -1,7 +1,7 @@
 import pytest
 from PyQt6.QtGui import QValidator
 from PyQt6.QtCore import QTime
-from tests.conftest import set_fields, get_fields, press_start, press_cancel, tick
+from tests.conftest import set_timer_fields, get_timer_fields, press_start_btn, press_cancel_btn, tick
 
 
 @pytest.mark.parametrize(
@@ -13,18 +13,18 @@ from tests.conftest import set_fields, get_fields, press_start, press_cancel, ti
         pytest.param("00", "00", "00", id="all_zeros"),
     ]
 )
-def test_zero_or_empty_fails_to_start(qtbot, window, h, m, s):
-    set_fields(window, h, m, s)
-    press_start(qtbot, window)
-    assert not window.timer.isActive()
+def test_zero_or_empty_fails_to_start(qtbot, base, h, m, s):
+    set_timer_fields(base, h, m, s)
+    press_start_btn(qtbot, base)
+    assert not base.timer_page.timer.isActive()
 
 
-def test_cancel_button_is_switches_on_off_dynamically(window):
-    assert not window.cancel_btn.isEnabled()
-    set_fields(window, s="03")
-    assert window.cancel_btn.isEnabled()
-    set_fields(window) #* All fields empty
-    assert not window.cancel_btn.isEnabled()
+def test_cancel_button_is_switches_on_off_dynamically(base):
+    assert not base.timer_page.cancel_btn.isEnabled()
+    set_timer_fields(base, s="03")
+    assert base.timer_page.cancel_btn.isEnabled()
+    set_timer_fields(base) #* All fields empty
+    assert not base.timer_page.cancel_btn.isEnabled()
 
 
 @pytest.mark.parametrize(
@@ -36,9 +36,9 @@ def test_cancel_button_is_switches_on_off_dynamically(window):
         pytest.param("a", QValidator.State.Invalid, id="not_number_invalid"),
     ]
 )
-def test_hours_validator(window, txt_input, state):
+def test_hours_validator(base, txt_input, state):
     #* .validate() returns a tuple in which the state is the first item
-    assert window.hours_field.validator().validate(txt_input, len(txt_input))[0] == state
+    assert base.timer_page.hours_field.validator().validate(txt_input, len(txt_input))[0] == state
 
 
 
@@ -50,12 +50,12 @@ def test_hours_validator(window, txt_input, state):
         pytest.param(("10", "00", "00"), ("09", "59", "59"), id="10h_to_9h59min59sec"),        
     ]
 )
-def test_tick(qtbot, window, start, expected):
-    set_fields(window, *start)
-    press_start(qtbot, window)
+def test_tick(qtbot, base, start, expected):
+    set_timer_fields(base, *start)
+    press_start_btn(qtbot, base)
     #* Updates the digits fields using the real app's method
-    window.update_display_time()
-    assert get_fields(window) == expected
+    base.timer_page.update_display_time()
+    assert get_timer_fields(base) == expected
 
 
 
@@ -68,57 +68,57 @@ def test_tick(qtbot, window, start, expected):
         pytest.param(("23", "59", "59"), QTime(23, 59, 59), id="23h59min59sec"),
     ]
 )
-def test_digit_field_txt_turns_to_real_clock(qtbot, window, start, expected):
-    set_fields(window, *start)
-    press_start(qtbot, window)
-    assert window.time == expected
+def test_digit_field_txt_turns_to_real_clock(qtbot, base, start, expected):
+    set_timer_fields(base, *start)
+    press_start_btn(qtbot, base)
+    assert base.timer_page.time == expected
 
 
 
-def test_finishes_exactly_at_zero(qtbot, window):
-    set_fields(window, s="02")
-    press_start(qtbot, window)
-    tick(window) # 00:00:01
-    assert window.timer.isActive()
-    tick(window) # 00:00:00
-    assert not window.timer.isActive()
-    assert not window.time.isValid()
-    assert get_fields(window) == ("", "", "")
-    assert not window.cancel_btn.isEnabled()
-    assert not any(field.isReadOnly() for field in window.digits_fields)
+def test_finishes_exactly_at_zero(qtbot, base):
+    set_timer_fields(base, s="02")
+    press_start_btn(qtbot, base)
+    tick(base) # 00:00:01
+    assert base.timer_page.timer.isActive()
+    tick(base) # 00:00:00
+    assert not base.timer_page.timer.isActive()
+    assert not base.timer_page.time.isValid()
+    assert get_timer_fields(base) == ("", "", "")
+    assert not base.timer_page.cancel_btn.isEnabled()
+    assert not any(field.isReadOnly() for field in base.timer_page.digits_fields)
 
 
 
-def test_pause_keeps_time_and_resume_continues(qtbot, window):
-    set_fields(window, s="10")
-    press_start(qtbot, window)
-    tick(window) # 00:00:09
-    press_start(qtbot, window) #* Pause
-    assert not window.timer.isActive()
-    assert get_fields(window) == ("00", "00", "09")
-    press_start(qtbot, window) #* Resume
-    assert window.timer.isActive()
-    tick(window)
-    assert get_fields(window) == ("00", "00", "08")
+def test_pause_keeps_time_and_resume_continues(qtbot, base):
+    set_timer_fields(base, s="10")
+    press_start_btn(qtbot, base)
+    tick(base) # 00:00:09
+    press_start_btn(qtbot, base) #* Pause
+    assert not base.timer_page.timer.isActive()
+    assert get_timer_fields(base) == ("00", "00", "09")
+    press_start_btn(qtbot, base) #* Resume
+    assert base.timer_page.timer.isActive()
+    tick(base)
+    assert get_timer_fields(base) == ("00", "00", "08")
 
 
 
-def test_timeout_signal_drives_the_display(qtbot, window):
-    assert window.timer.interval() == 1000
-    set_fields(window, s="05")
-    press_start(qtbot, window)
+def test_timeout_signal_drives_the_display(qtbot, base):
+    assert base.timer_page.timer.interval() == 1000
+    set_timer_fields(base, s="05")
+    press_start_btn(qtbot, base)
     #* waitUntil() returns as soon as the condition is true, while timeout is the max of time the test can go
-    qtbot.waitUntil(lambda: window.seconds_field.text() == "04", timeout=2500)
+    qtbot.waitUntil(lambda: base.timer_page.seconds_field.text() == "04", timeout=2500)
 
 
 
-def test_cancel_button_clears_all(qtbot, window):
-    set_fields(window, s="10")
-    press_start(qtbot, window)
-    assert window.timer.isActive()
-    press_cancel(qtbot, window)
-    assert not window.timer.isActive()
-    assert window.time == QTime()
-    assert window.resume_ms == 1000
-    assert window.timer.interval() == 1000
-    assert not window.cancel_btn.isEnabled()
+def test_cancel_button_clears_all(qtbot, base):
+    set_timer_fields(base, s="10")
+    press_start_btn(qtbot, base)
+    assert base.timer_page.timer.isActive()
+    press_cancel_btn(qtbot, base)
+    assert not base.timer_page.timer.isActive()
+    assert base.timer_page.time == QTime()
+    assert base.timer_page.resume_ms == 1000
+    assert base.timer_page.timer.interval() == 1000
+    assert not base.timer_page.cancel_btn.isEnabled()

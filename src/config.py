@@ -9,4 +9,8 @@ ALARM_SOUNDS = {
     "sample2": ALARMS_DIR / "sample2.wav",
     "sample3": ALARMS_DIR / "sample3.wav",
     "sample4": ALARMS_DIR / "sample4.wav",
+    "sample5": ALARMS_DIR / "sample5.wav",
 }
+
+INFINITE_LOOP = -2
+PREVIEW_LOOP = 3

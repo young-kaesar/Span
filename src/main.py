@@ -1,6 +1,6 @@
 import sys, os
 from . import helpers
-from.config import ALARM_SOUNDS
+from.config import ALARM_SOUNDS, INFINITE_LOOP, PREVIEW_LOOP
 from datetime import datetime
 from pathlib import Path
 
@@ -11,23 +11,178 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtGui import QIcon, QRegularExpressionValidator
 from PyQt6.QtCore import (
     QRegularExpression, QTime, QTimer, QUrl, pyqtSignal, QSettings, QStandardPaths,
-    QCoreApplication
+    QCoreApplication, Qt
 )
 from PyQt6.QtMultimedia import QSoundEffect, QMediaDevices
 
 PARENT_DIR = Path(__file__).resolve().parent.parent #! TEMP
 ICON_PATH = f"{PARENT_DIR}/static/icons/temp-icon.svg" #! TEMP
 
+#> ―――――――――――――――――――――――――――――― Base Structure For All Pages ――――――――――――――――――――――――――――――
+
+class Base(QWidget):
+    def __init__(self):
+        super().__init__()
+        QCoreApplication.setOrganizationName("young-kaesar")
+        QCoreApplication.setApplicationName("Span")
+
+        self.user_settings = self.initUserSettings() 
+
+        self.main_layout = QVBoxLayout(self)
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.setSpacing(0) #! Might be TEMP
+
+        self.setObjectName("main-window")
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet("#main-window { background-color: #151521; }") #! TEMP
+
+        #* Despite not having a default title bar, these are in use on the taskbar
+        self.setWindowTitle("Span")
+        self.setWindowIcon(QIcon(ICON_PATH)) #! Placeholder
+
+        self.setFixedSize(620, 600) #! TEMP
+
+        self.title_bar = TitleBar()
+        self.main_layout.addWidget(self.title_bar)
+
+        self.timer_page = TimerPage()
+        self.preferences_page = PreferencesPage()
+        self.alarm_page = AlarmPage()
+
+        self.stack = QStackedWidget(self)
+        self.stack.addWidget(self.timer_page)
+        self.stack.addWidget(self.preferences_page)
+        self.stack.addWidget(self.alarm_page)
+        
+        self.main_layout.addWidget(self.stack)
+
+        self.title_bar.preferences_signal.connect(self.show_preferences_page)
+        self.preferences_page.go_back_signal.connect(self.back_to_timer_page)
+        self.timer_page.alarm_signal.connect(self.show_alarm_page)
+        self.alarm_page.stop_btn_signal.connect(self.stop_timer_alarm)
+        self.alarm_page.repeat_btn_signal.connect(self.repeat_timer)
+
+
+    def initUserSettings(self) -> QSettings:
+        user_app_data_dir = QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.AppDataLocation
+        )
+        os.makedirs(user_app_data_dir, exist_ok=True)
+        config_path = os.path.join(user_app_data_dir, "config.ini")
+        return QSettings(config_path, QSettings.Format.IniFormat)
+
+
+    def show_preferences_page(self) -> None:
+        self.title_bar.hide()
+        self.stack.setCurrentWidget(self.preferences_page)
+
+
+    #* This is from the preferences back button
+    def back_to_timer_page(self) -> None:
+        self.title_bar.show()
+        self.stack.setCurrentWidget(self.timer_page)
+
+
+    def show_alarm_page(self) -> None:
+        self.title_bar.hide()
+        
+        #* This clock that is initialized is the one to display the current time
+        self.alarm_page.start_current_time_clock()
+        self.stack.setCurrentWidget(self.alarm_page)
+
+
+    def stop_timer_alarm(self) -> None:
+        self.alarm_page.stop_current_time_clock()
+        self.title_bar.show()
+        self.stack.setCurrentWidget(self.timer_page)
+
+        
+    def repeat_timer(self) -> None:
+        self.alarm_page.stop_current_time_clock()
+        self.title_bar.show()
+        self.stack.setCurrentWidget(self.timer_page)
+        self.timer_page.repeat()
+
+#> ―――――――――――――――――――――――――――――― Base Title Bar ――――――――――――――――――――――――――――――
+
+class TitleBar(QWidget):
+    preferences_signal = pyqtSignal()
+
+    def __init__(self):
+        super().__init__()
+        self.preferences_btn = QPushButton("...", self) #! TEMP, add icon later
+        self.minimize_btn = QPushButton("-", self) #! TEMP, add icon later
+        self.close_btn = QPushButton("x", self) #! TEMP, add icon later
+
+        title_bar_layout = QHBoxLayout(self)
+        title_bar_layout.setContentsMargins(8, 6, 8, 6)
+        title_bar_layout.addWidget(self.preferences_btn)
+        title_bar_layout.addStretch()
+        title_bar_layout.addWidget(self.minimize_btn)
+        title_bar_layout.addWidget(self.close_btn)
+
+        self.setObjectName("title-bar")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True) #! TEMP
+        self.setStyleSheet("#title-bar { background-color: #189bf2; } ") #! TEMP
+
+        self.preferences_btn.clicked.connect(self.preferences_signal)
+        self.minimize_btn.clicked.connect(lambda: self.window().showMinimized())
+        self.close_btn.clicked.connect(lambda: self.window().close()) #! This one might have to be changed for the system tray option
+
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.window().windowHandle().startSystemMove()
+        super().mousePressEvent(event)
+
+#> ―――――――――――――――――――――――――――――― Preferences Page ――――――――――――――――――――――――――――――
+
+class PreferencesPage(QWidget):
+    go_back_signal = pyqtSignal()
+
+    def __init__(self):
+        super().__init__()
+        self.preferences_title_bar = PreferencesPageTitleBar()
+
+        self.x = QPushButton("x", self)
+
+        preferences_page_layout = QVBoxLayout(self)
+        preferences_page_layout.setContentsMargins(0, 0, 0, 0)
+        preferences_page_layout.setSpacing(0) #! Might be TEMP
+        preferences_page_layout.addWidget(self.preferences_title_bar)
+        preferences_page_layout.addWidget(self.x)
+
+        self.preferences_title_bar.back_signal.connect(self.go_back_signal)
+        
+
+        
+class PreferencesPageTitleBar(QWidget):
+    back_signal = pyqtSignal()
+
+    def __init__(self):
+        super().__init__()
+        self.back_btn = QPushButton("<", self) #! TEMP, should get an icon
+
+        preferences_title_bar_layout = QHBoxLayout(self)
+        preferences_title_bar_layout.setContentsMargins(8, 6, 8, 6)
+        preferences_title_bar_layout.addWidget(self.back_btn)
+        preferences_title_bar_layout.addStretch()
+
+        self.back_btn.clicked.connect(self.back_signal)        
+
+    def mousePressEvent(self, event):
+            if event.button() == Qt.MouseButton.LeftButton:
+                self.window().windowHandle().startSystemMove()
+            super().mousePressEvent(event)
 
 #> ―――――――――――――――――――――――――――――― Timer Page ――――――――――――――――――――――――――――――
 
-class TimerApp(QWidget):
+class TimerPage(QWidget):
     alarm_signal = pyqtSignal()
 
     def __init__(self):
         super().__init__()
-        self.user_settings = "" #* Gets the obj from MainWindow
-
         self.hours_field = QLineEdit(self)
         self.minutes_field = QLineEdit(self)
         self.seconds_field = QLineEdit(self)
@@ -42,17 +197,6 @@ class TimerApp(QWidget):
 
         self.start_and_pause_btn = QPushButton(self)
         self.cancel_btn = QPushButton(self)
-
-        self.alarm_sound_checkbox = QCheckBox(self)
-        self.alarm_sound_options = QComboBox(self)
-
-        self.alarm_sound = QSoundEffect()
-        
-        self.warning_bfr_alarm_checkbox = QCheckBox(self)
-        self.warning_bfr_alarm_options = QComboBox(self)
-
-        self.background_sounds_checkbox = QCheckBox(self)
-        self.background_sounds_options = QComboBox(self)
 
         self.set_default_config()
         self.initUI()
@@ -71,24 +215,13 @@ class TimerApp(QWidget):
         self.cancel_btn.setDisabled(True)
         helpers.set_to_detect_input_in_fields(
                     fields=self.digits_fields,
-                    slot=self.clear_fields_bfr_timer
+                    slot=self.update_clear_btn_state
                 )
 
         self.start_and_pause_btn.clicked.connect(self.start_timer)
         self.cancel_btn.clicked.connect(self.clear_timer)
 
-        self.timer.timeout.connect(self.update_display_time)
-
-        self.alarm_sound_checkbox.checkStateChanged.connect(self.mute_or_unmute_alarm_sound)
-        self.alarm_sound_checkbox.setChecked(True)
-        self.alarm_sound_options.currentIndexChanged.connect(self.change_alarm_sound)
-    
-        #! Placeholder / Temp
-        src = QUrl.fromLocalFile(str(ALARM_SOUNDS["sample1"]))
-        self.alarm_sound.setSource(src)
-        
-        self.alarm_sound.setAudioDevice(QMediaDevices.defaultAudioOutput())
-        self.alarm_sound.setLoopCount(-2) #* Infinite loop
+        self.timer.timeout.connect(self.update_display_time)  
 
 
     def initUI(self) -> None:
@@ -129,63 +262,11 @@ class TimerApp(QWidget):
             ]
         )
 
-        options_layout = QVBoxLayout()
-
-        alarm_sound_layout = QHBoxLayout()
-        self.alarm_sound_checkbox.setText("Alarm Sound")
-        #* Adds a label to each option, along with the file path for the file. These are only the defaults 
-        helpers.add_items_to_combo_box(
-            config_const=ALARM_SOUNDS,
-            combo_box=self.alarm_sound_options
-        )
-
-        helpers.add_widget_to_layout(
-            layout=alarm_sound_layout,
-            widgets=[
-                self.alarm_sound_checkbox,
-                self.alarm_sound_options,
-            ]
-        )
-
-        warning_bfr_alarm_layout = QHBoxLayout()
-        self.warning_bfr_alarm_checkbox.setText("Warning Before End")
-        self.warning_bfr_alarm_options.addItems(["5min", "10min", "20min"])
-        helpers.add_widget_to_layout(
-            layout=warning_bfr_alarm_layout,
-            widgets=[
-                self.warning_bfr_alarm_checkbox,
-                self.warning_bfr_alarm_options,
-            ]
-        )
-
-        background_sounds_layout = QHBoxLayout()
-        self.background_sounds_checkbox.setText("Background sound")
-        self.background_sounds_options.addItems(["x", "y", "z"])
-        helpers.add_widget_to_layout(
-            layout=background_sounds_layout,
-            widgets=[
-                self.background_sounds_checkbox,
-                self.background_sounds_options,
-            ]
-        )
-
-        #* Adds all three optional settings into one layout/container.
-        helpers.add_layout_to_layout(
-            parent_layout=options_layout,
-            child_layouts=[
-                alarm_sound_layout,
-                warning_bfr_alarm_layout,
-                background_sounds_layout,
-            ]
-        )
-
-        #* Adds everything into their respective places
         helpers.add_layout_to_layout(
             parent_layout=timer_page_layout,
             child_layouts=[
                 digits_layout,
                 buttons_layout,
-                options_layout,
             ]
         )
 
@@ -195,11 +276,18 @@ class TimerApp(QWidget):
     #* When timer is not on, by default, cancel button is disabled. If user inputs anything,
     #* then it sets the button enabled. And if the user manually clears the fields,
     #* the button is disabled again
-    def clear_fields_bfr_timer(self):
+    def update_clear_btn_state(self):
         if any(field.text() for field in self.digits_fields):
             self.cancel_btn.setEnabled(True)
             return
         self.cancel_btn.setEnabled(False)
+
+
+    def pause_timer(self) -> None:
+        self.resume_ms = max(self.timer.remainingTime(), 0)
+        self.timer.stop()
+        #TODO STYLE: Make opacity of digits low
+        self.start_and_pause_btn.setText(">>>") #! TEMP, should set to the start icon again
 
 
     def start_timer(self): 
@@ -207,15 +295,18 @@ class TimerApp(QWidget):
             self.pause_timer()
             return
 
-        #* .isValid() returns false here, bc the time obj (QTime) is null/empty, activating this block
+        #* .isValid() will return False when the time obj (QTime) is null/empty
         if not self.time.isValid():
             h, m, s = (int(field.text() or 0) for field in self.digits_fields)
             tm = QTime(h, m, s)
+
             if not tm.isValid() or tm == QTime(0, 0, 0):
                 #TODO STYLE: Subtle red highlight on the digits fields line
                 return
+            
             self.time = tm
-            self.last_time = tm #* Stores the last session setup the user used, so it can be repeated
+            #* Stores the last session setup the user used, so it can be repeated
+            self.last_time = tm 
         
         self.timer.start(self.resume_ms)
         helpers.make_fields_read_only(fields=self.digits_fields, read_only=True)
@@ -223,6 +314,17 @@ class TimerApp(QWidget):
         self.cancel_btn.setEnabled(True)
 
 
+    def clear_timer(self) -> None:
+        self.timer.stop()
+        self.time = QTime()
+        self.resume_ms = 1000
+        self.timer.setInterval(1000)
+        helpers.clear_all_fields(fields=self.digits_fields)
+        helpers.make_fields_read_only(fields=self.digits_fields, read_only=False)
+        self.start_and_pause_btn.setText(">>>") #! TEMP, should set the start icon again
+        self.cancel_btn.setDisabled(True)
+
+            
     def update_display_time(self):
         if self.timer.interval() != 1000:
             self.timer.setInterval(1000)
@@ -237,26 +339,7 @@ class TimerApp(QWidget):
             self.clear_timer()
             self.alarm_signal.emit() #* This changes to the alarm page
             print("ENDED") #! TEMP
-            self.alarm_sound.play() #! Placeholder
             return
-
-    
-    def pause_timer(self) -> None:
-        self.resume_ms = max(self.timer.remainingTime(), 0)
-        self.timer.stop()
-        #TODO STYLE: Make opacity of digits low
-        self.start_and_pause_btn.setText(">>>") #! TEMP, should set to the start icon again
-
-
-    def clear_timer(self) -> None:
-        self.timer.stop()
-        self.time = QTime()
-        self.resume_ms = 1000
-        self.timer.setInterval(1000)
-        helpers.clear_all_fields(fields=self.digits_fields)
-        helpers.make_fields_read_only(fields=self.digits_fields, read_only=False)
-        self.start_and_pause_btn.setText(">>>") #! TEMP, should set the start icon again
-        self.cancel_btn.setDisabled(True)
 
 
     def repeat(self) -> None:
@@ -264,21 +347,6 @@ class TimerApp(QWidget):
         for field, value in zip(self.digits_fields, (time.hour(), time.minute(), time.second())):
             field.setText(f"{value:02d}")
         self.start_timer()
-
-
-    def mute_or_unmute_alarm_sound(self) -> None:
-        if self.alarm_sound_checkbox.isChecked():
-            self.alarm_sound.setMuted(False)
-        else:
-            self.alarm_sound.setMuted(True)
-
-    
-    def change_alarm_sound(self, index: int) -> None:
-            #* Within the combo box options, each one has an index and path attached to it
-            path = self.alarm_sound_options.itemData(index)
-            src = QUrl.fromLocalFile(path)
-            self.alarm_sound.setSource(src)
-    
 
 #> ―――――――――――――――――――――――――――――― Alarm Page ――――――――――――――――――――――――――――――
 
@@ -302,10 +370,11 @@ class AlarmPage(QWidget):
 
 
     def initAlarmPageUI(self):
+
         alarm_page_main_layout = QVBoxLayout()
         self.setLayout(alarm_page_main_layout)
         
-        self.current_time_txt.setText("Current Time")
+        self.current_time_txt.setText("Time now")
         current_time_layout = QVBoxLayout()
         helpers.add_widget_to_layout(
             layout=current_time_layout,
@@ -314,6 +383,7 @@ class AlarmPage(QWidget):
   
         self.repeat_btn.setText("Repeat")
         self.stop_btn.setText("Stop")
+
         alarm_buttons_layout = QVBoxLayout()
         helpers.add_widget_to_layout(
             layout=alarm_buttons_layout,
@@ -327,85 +397,29 @@ class AlarmPage(QWidget):
                 alarm_buttons_layout,
             ]
         )
-        self.alarm_page_timer.timeout.connect(self.set_current_time)
 
+        self.alarm_page_timer.timeout.connect(self.set_current_time)
         self.repeat_btn.clicked.connect(self.repeat_btn_signal)
         self.stop_btn.clicked.connect(self.stop_btn_signal)
 
 
-    def start_clock(self) -> None:
+    def start_current_time_clock(self) -> None:
         self.set_current_time()
         self.alarm_page_timer.start()
 
 
-    def stop_clock(self) -> None:
+    def stop_current_time_clock(self) -> None:
         self.alarm_page_timer.stop()
         
         
-    def set_current_time(self):
+    def set_current_time(self) -> None:
         self.current_time_value.setText(datetime.now().strftime("%H:%M"))
-
-#> ―――――――――――――――――――――――――――――― Main Structure ――――――――――――――――――――――――――――――
-
-class MainWindow(QWidget):
-    def __init__(self):
-        super().__init__()
-        QCoreApplication.setOrganizationName("young-kaesar")
-        QCoreApplication.setApplicationName("Span")
-
-        self.user_settings = self.initUserSettings() 
-
-        self.timer_page = TimerApp()
-        self.timer_page.user_settings = self.user_settings
-
-        self.alarm_page = AlarmPage()
-
-        self.stack = QStackedWidget(self)
-        self.stack.addWidget(self.timer_page)
-        self.stack.addWidget(self.alarm_page)
-
-        self.setWindowTitle("Span")
-        self.setWindowIcon(QIcon(ICON_PATH)) #! Placeholder
-
-        main_layout = QVBoxLayout(self)
-        main_layout.addWidget(self.stack)
-
-        self.timer_page.alarm_signal.connect(self.show_alarm_page)
-        self.alarm_page.stop_btn_signal.connect(self.stop_timer)
-        self.alarm_page.repeat_btn_signal.connect(self.repeat_timer)
-
-
-    def initUserSettings(self) -> QSettings:
-        user_app_data_dir = QStandardPaths.writableLocation(
-            QStandardPaths.StandardLocation.AppDataLocation
-        )
-        os.makedirs(user_app_data_dir, exist_ok=True)
-        config_path = os.path.join(user_app_data_dir, "config.ini")
-        return QSettings(config_path, QSettings.Format.IniFormat)
-
-
-    def show_alarm_page(self) -> None:
-        self.alarm_page.start_clock()
-        self.stack.setCurrentWidget(self.alarm_page)
-
-
-    def stop_timer(self) -> None:
-        self.alarm_page.stop_clock()
-        self.timer_page.alarm_sound.stop()
-        self.stack.setCurrentWidget(self.timer_page)
-        
-
-    def repeat_timer(self) -> None:
-        self.alarm_page.stop_clock()
-        self.timer_page.alarm_sound.stop()
-        self.stack.setCurrentWidget(self.timer_page)
-        self.timer_page.repeat()
 
 #> ―――――――――――――――――――――――――――――― ―――――――――――――――――――――――――――――― ――――――――――――――――――――――――――――――
 
 def main():
     app = QApplication(sys.argv)
-    timer_app = MainWindow()
+    timer_app = Base()
     timer_app.show()
     sys.exit(app.exec())
 
