@@ -14,3 +14,31 @@ ALARM_SOUNDS = {
 
 INFINITE_LOOP = -2
 PREVIEW_LOOP = 3
+
+# NO_SOUND = "none"
+
+# WARNING_OPTIONS = {
+#     "Off": 0,
+#     "5 min": 5,
+#     "10 min": 10,
+#     "20 min": 20,
+# }
+
+
+
+DEFAULT_PREFERENCES = {
+    "close_to_tray": False,
+
+    "show_presets": False,
+    "preset_time_01": "00:30:00",
+    "preset_label_01": "30 min",
+    "preset_time_02": "01:00:00",
+    "preset_label_02": "1 hr",
+    "preset_time_03": "03:00:00",
+    "preset_label_03": "3 hrs",
+
+}
+
+CHOICES = {
+    
+}

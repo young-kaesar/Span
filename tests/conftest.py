@@ -1,20 +1,41 @@
 import pytest
-from PyQt6.QtCore import Qt, QStandardPaths
+from PyQt6.QtWidgets import QApplication
+from PyQt6.QtCore import Qt, QStandardPaths, QSettings
 from src.main import Base
 
 
 @pytest.fixture
-def base(qtbot):
-    base_window = Base()
+def settings_path(tmp_path):
+    return str(tmp_path / "config.ini")
+
+
+def make_base(qtbot, settings_path):
+    base_window = Base(QSettings(settings_path, QSettings.Format.IniFormat))
     qtbot.addWidget(base_window)
     return base_window
+
+
+@pytest.fixture
+def base(qtbot, settings_path):
+    return make_base(qtbot, settings_path)
 
 
 @pytest.fixture(autouse=True, scope="session")
 def isolate_app_data():
     QStandardPaths.setTestModeEnabled(True)
 
-#> ----- Timer Page Helpers -----
+
+@pytest.fixture(autouse=True)
+def reset_quit_policy():
+    yield
+    QApplication.setQuitOnLastWindowClosed(True)
+
+
+@pytest.fixture
+def with_tray(monkeypatch):
+    monkeypatch.setattr(Base, "is_tray_available", staticmethod(lambda: True))
+
+#> ――――――――――――――― Timer Page Helpers ―――――――――――――――
 
 def set_timer_fields(base_window, h="", m="", s=""):
     base_window.timer_page.hours_field.setText(h)
@@ -42,12 +63,12 @@ def tick(base_window, n=1):
     for _ in range(n):
         base_window.timer_page.update_display_time()
 
-#> ----- Title Bar Helper -----
+#> ――――――――――――――― Title Bar Helper ―――――――――――――――
 
 def press_preferences_btn(qtbot, base_window):
     qtbot.mouseClick(base_window.title_bar.preferences_btn, Qt.MouseButton.LeftButton)
 
-#> ----- Preferences Page Title Bar Helper -----
+#> ――――――――――――――― Preferences Page's Custom Title Bar Helper ―――――――――――――――
 
 def press_back_btn(qtbot, base_window):
     qtbot.mouseClick(base_window.preferences_page.preferences_title_bar.back_btn,

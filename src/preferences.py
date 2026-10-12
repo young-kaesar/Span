@@ -1,0 +1,34 @@
+from PyQt6.QtCore import QObject, QSettings, pyqtSignal
+from .config import DEFAULT_PREFERENCES, CHOICES
+
+
+class Preferences(QObject):
+    #* Key and value
+    changed_signal = pyqtSignal(str, object)
+
+    def __init__(self, settings: QSettings):
+        super().__init__()
+        self.settings = settings
+
+
+    def get(self, key: str):
+        default: dict = DEFAULT_PREFERENCES[key]
+
+        try:
+            value = self.settings.value(key, default, type=type(default))
+        except TypeError:
+            return default
+
+        if key in CHOICES and value not in CHOICES[key]:
+            return default
+        return value
+
+
+    #* DEFAULT_PREFERENCES dict is not altered, only the .ini file
+    def set(self, key: str, value: object) -> None:
+        if key not in DEFAULT_PREFERENCES:
+            raise KeyError(key)
+        if value == self.get(key):
+            return
+        self.settings.setValue(key, value)
+        self.changed_signal.emit(key, value)

@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from PyQt6.QtWidgets import(
+
         QVBoxLayout,
         QHBoxLayout,
         QPushButton,
@@ -13,6 +14,8 @@ if TYPE_CHECKING:
     )
 
 
+
+#! MIGHT BE USELESS NOW
 def add_widget_to_layout(
     layout: QVBoxLayout | QHBoxLayout,
     widgets: list[QPushButton | QCheckBox | QComboBox | QLabel]

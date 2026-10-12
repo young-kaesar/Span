@@ -1,19 +1,22 @@
 import sys, os
 from . import helpers
 from.config import ALARM_SOUNDS, INFINITE_LOOP, PREVIEW_LOOP
+from .preferences import Preferences
 from datetime import datetime
 from pathlib import Path
 
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushButton,
-    QLabel, QCheckBox, QComboBox, QStackedWidget, QFileDialog
+    QLabel, QCheckBox, QComboBox, QStackedWidget, QFileDialog, QSystemTrayIcon,
+    QMenu, QStyle
     )
-from PyQt6.QtGui import QIcon, QRegularExpressionValidator
+from PyQt6.QtGui import QIcon, QRegularExpressionValidator, QAction
 from PyQt6.QtCore import (
     QRegularExpression, QTime, QTimer, QUrl, pyqtSignal, QSettings, QStandardPaths,
     QCoreApplication, Qt
 )
 from PyQt6.QtMultimedia import QSoundEffect, QMediaDevices
+from PyQt6_SwitchControl import SwitchControl
 
 PARENT_DIR = Path(__file__).resolve().parent.parent #! TEMP
 ICON_PATH = f"{PARENT_DIR}/static/icons/temp-icon.svg" #! TEMP
@@ -21,50 +24,78 @@ ICON_PATH = f"{PARENT_DIR}/static/icons/temp-icon.svg" #! TEMP
 #> ―――――――――――――――――――――――――――――― Base Structure For All Pages ――――――――――――――――――――――――――――――
 
 class Base(QWidget):
-    def __init__(self):
+    def __init__(self, settings: QSettings | None = None):
         super().__init__()
         QCoreApplication.setOrganizationName("young-kaesar")
         QCoreApplication.setApplicationName("Span")
 
-        self.user_settings = self.initUserSettings() 
+        self.settings = settings if settings is not None else self.mk_settings_dir() 
+        self.prefs = Preferences(self.settings)
 
-        self.main_layout = QVBoxLayout(self)
-        self.main_layout.setContentsMargins(0, 0, 0, 0)
-        self.main_layout.setSpacing(0) #! Might be TEMP
+        self.tray_icon = QSystemTrayIcon(self)
+        self.config_tray()
 
-        self.setObjectName("main-window")
+        self.title_bar = TitleBar()
+        self.preferences_page = PreferencesPage(self.prefs)
+        self.timer_page = TimerPage()
+        self.alarm_page = AlarmPage()
+        self.stack = QStackedWidget(self)
+        
+        self.initUI()        
+
+
+    def initUI(self):
+        main_layout = QVBoxLayout()
+        self.setLayout(main_layout)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0) #! Might be TEMP
+
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self.setStyleSheet("#main-window { background-color: #151521; }") #! TEMP
 
-        #* Despite not having a default title bar, these are in use on the taskbar
+        self.setObjectName("base")
+        self.setStyleSheet("#base { background-color: #151521; }") #! TEMP COLOR
+
+        #* Despite not having a default a normal title bar
+        #* these two are used for the taskbar icon
         self.setWindowTitle("Span")
         self.setWindowIcon(QIcon(ICON_PATH)) #! Placeholder
 
-        self.setFixedSize(620, 600) #! TEMP
+        self.setFixedSize(620, 600) #! TEMP SIZE
 
-        self.title_bar = TitleBar()
-        self.main_layout.addWidget(self.title_bar)
+        main_layout.addWidget(self.title_bar)
 
-        self.timer_page = TimerPage()
-        self.preferences_page = PreferencesPage()
-        self.alarm_page = AlarmPage()
-
-        self.stack = QStackedWidget(self)
         self.stack.addWidget(self.timer_page)
         self.stack.addWidget(self.preferences_page)
         self.stack.addWidget(self.alarm_page)
-        
-        self.main_layout.addWidget(self.stack)
 
-        self.title_bar.preferences_signal.connect(self.show_preferences_page)
+        main_layout.addWidget(self.stack)
+
+        self.title_bar.preferences_btn_signal.connect(self.show_preferences_page)
         self.preferences_page.go_back_signal.connect(self.back_to_timer_page)
+
         self.timer_page.alarm_signal.connect(self.show_alarm_page)
+
         self.alarm_page.stop_btn_signal.connect(self.stop_timer_alarm)
         self.alarm_page.repeat_btn_signal.connect(self.repeat_timer)
 
+        #* This signal is emitted when using prefs' .set() method, and apply_preference
+        #* always calls another function to actually apply a preference in a feature
+        self.prefs.changed_signal.connect(self.apply_preference)
 
-    def initUserSettings(self) -> QSettings:
+        #* For when a desktop doesn't have a tray
+        if not self.is_tray_available():
+            self.preferences_page.close_to_tray_switch.setEnabled(False)
+            self.preferences_page.close_to_tray_switch.setToolTip("No system tray available on this desktop")
+
+        QApplication.instance().aboutToQuit.connect(self.settings.sync)
+
+        self.update_tray()
+
+
+    #> ――――――――――――――― USER SAVED PREFERENCES ―――――――――――――――
+        
+    def mk_settings_dir(self) -> QSettings:
         user_app_data_dir = QStandardPaths.writableLocation(
             QStandardPaths.StandardLocation.AppDataLocation
         )
@@ -73,20 +104,90 @@ class Base(QWidget):
         return QSettings(config_path, QSettings.Format.IniFormat)
 
 
+    def apply_preference(self, key: str, value) -> None:
+        if key == "close_to_tray":
+            self.update_tray()
+        elif key == "alarm_sound":
+            pass
+
+
+    #* This event comes from by the custom title bar's window().close() event
+    #* in here, it gets decided if it will actually close the app or minimize to tray
+    def closeEvent(self, event) -> None:
+        if self.tray_icon.isVisible():
+            event.ignore()
+            self.hide()
+            return
+        super().closeEvent(event)
+
+    #> ――――――――――――――― System Tray Related ―――――――――――――――
+    
+    def config_tray(self):
+        self.tray_icon.setIcon(QIcon(ICON_PATH))
+        self.tray_icon.setToolTip("Span")
+
+        self.tray_menu = QMenu()
+        self.tray_menu.addAction("Show").triggered.connect(self.reveal)
+        self.tray_menu.addSeparator()
+        self.tray_menu.addAction("Quit").triggered.connect(self.quit_app)
+
+        self.tray_icon.setContextMenu(self.tray_menu)
+
+        self.tray_icon.activated.connect(self.on_tray_activated)
+        
+
+    @staticmethod
+    def is_tray_available() -> bool:
+        return QSystemTrayIcon.isSystemTrayAvailable()
+
+
+    #* This is the method that turns preference into behavior
+    def update_tray(self) -> None:
+        #* If it is True and True, then it will be enabled
+        enabled: bool = self.prefs.get(key="close_to_tray") and self.is_tray_available()
+        self.tray_icon.setVisible(enabled)
+        QApplication.setQuitOnLastWindowClosed(not enabled)
+
+
+    #* When left clicking the tray icon
+    def on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:
+            if self.isVisible() and not self.isMinimized():
+                self.hide()
+            else:
+                self.reveal()
+
+
+    def quit_app(self) -> None:
+        self.tray_icon.hide()
+        QApplication.quit()
+
+
+    def reveal(self) -> None:
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    #> ――――――――――――――― Preferences Page Related ―――――――――――――――
+
     def show_preferences_page(self) -> None:
         self.title_bar.hide()
         self.stack.setCurrentWidget(self.preferences_page)
 
 
-    #* This is from the preferences back button
+    #* This is signaled from the preferences back button
     def back_to_timer_page(self) -> None:
         self.title_bar.show()
         self.stack.setCurrentWidget(self.timer_page)
 
+    #> ――――――――――――――― Alarm Page Related ―――――――――――――――
 
     def show_alarm_page(self) -> None:
+        if self.tray_icon.isVisible() and self.isHidden():
+            self.reveal()
+
         self.title_bar.hide()
-        
+
         #* This clock that is initialized is the one to display the current time
         self.alarm_page.start_current_time_clock()
         self.stack.setCurrentWidget(self.alarm_page)
@@ -104,10 +205,10 @@ class Base(QWidget):
         self.stack.setCurrentWidget(self.timer_page)
         self.timer_page.repeat()
 
-#> ―――――――――――――――――――――――――――――― Base Title Bar ――――――――――――――――――――――――――――――
+#> ―――――――――――――――――――――――――――――― Title Bar ――――――――――――――――――――――――――――――
 
 class TitleBar(QWidget):
-    preferences_signal = pyqtSignal()
+    preferences_btn_signal = pyqtSignal()
 
     def __init__(self):
         super().__init__()
@@ -126,35 +227,83 @@ class TitleBar(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True) #! TEMP
         self.setStyleSheet("#title-bar { background-color: #189bf2; } ") #! TEMP
 
-        self.preferences_btn.clicked.connect(self.preferences_signal)
+        self.preferences_btn.clicked.connect(self.preferences_btn_signal)
         self.minimize_btn.clicked.connect(lambda: self.window().showMinimized())
-        self.close_btn.clicked.connect(lambda: self.window().close()) #! This one might have to be changed for the system tray option
+        self.close_btn.clicked.connect(lambda: self.window().close()) #* Base's closeEvent decides how this acts
 
 
-    def mousePressEvent(self, event):
+    def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
             self.window().windowHandle().startSystemMove()
-        super().mousePressEvent(event)
+        super().mousePressEvent(event)        
 
 #> ―――――――――――――――――――――――――――――― Preferences Page ――――――――――――――――――――――――――――――
 
 class PreferencesPage(QWidget):
     go_back_signal = pyqtSignal()
 
-    def __init__(self):
+    def __init__(self, prefs: Preferences):
         super().__init__()
+        self.prefs = prefs
         self.preferences_title_bar = PreferencesPageTitleBar()
 
-        self.x = QPushButton("x", self)
+        self.close_to_tray_switch = self.make_switch(key="close_to_tray")
 
-        preferences_page_layout = QVBoxLayout(self)
+        self.show_presets_switch = self.make_switch(key="show_presets")
+        # self.preset_time_fields = {n: self.make}
+
+        self.preferences_title_bar.back_signal.connect(self.go_back_signal)
+
+        self.initUI()
+
+
+    def initUI(self):
+        preferences_page_layout = QVBoxLayout()
+        self.setLayout(preferences_page_layout)
         preferences_page_layout.setContentsMargins(0, 0, 0, 0)
         preferences_page_layout.setSpacing(0) #! Might be TEMP
         preferences_page_layout.addWidget(self.preferences_title_bar)
-        preferences_page_layout.addWidget(self.x)
-
-        self.preferences_title_bar.back_signal.connect(self.go_back_signal)
         
+        body_layout = QVBoxLayout()
+        body_layout.setContentsMargins(24, 12, 24, 12)
+        body_layout.setSpacing(12)
+        body_layout.addLayout(self.row("When clicking the close button, minimize to tray", self.close_to_tray_switch))
+        body_layout.addLayout(self.row("Add preset times to timer page", self.show_presets_switch))
+        # for n in range(3):
+        #     body_layout.addLayout(self.row())
+
+        preferences_page_layout.addLayout(body_layout)
+
+
+
+    @staticmethod
+    def row(text: str, *widgets: QWidget) -> QHBoxLayout:
+        layout = QHBoxLayout()
+        layout.addWidget(QLabel(text))
+        layout.addStretch()
+        for widget in widgets:
+            layout.addWidget(widget)
+        return layout
+
+
+    def make_switch(self, key: str) -> SwitchControl:
+        #* .get() goes to the DEFAULT_PREFERENCES dict to fetch the boolean
+        switch = SwitchControl(checked=self.prefs.get(key))
+        switch.toggled.connect(lambda checked, k=key: self.prefs.set(k, checked))
+        return switch
+
+
+    def make_preset_time_field(self, n: int) -> QLineEdit:
+        field = QLineEdit()
+        field.setInputMask("99:99:99")
+        # field.setText()
+           
+
+    # def save_preset_time(self, n: int) -> None:
+    #     field = self.preset_time_fields[n]
+    #     parsed = QTime.fromString(field.text(), "HH:mm:ss")
+    #     if not parsed.isValid() or parsed == QTime(0, 0, 0):
+    #         field.setText()
 
         
 class PreferencesPageTitleBar(QWidget):

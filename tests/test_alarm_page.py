@@ -6,7 +6,7 @@ from tests.conftest import set_timer_fields, get_timer_fields, press_start_btn, 
 
 
 def test_alarm_page_shows_up(base):
-    assert base.stack.count() == 3
+    assert base.stack.count() == 3 #* Timer, Preferences and Alarm page
     assert base.stack.currentWidget() == base.timer_page
     base.timer_page.alarm_signal.emit()
     base.alarm_page.set_current_time()
