@@ -73,3 +73,8 @@ def press_preferences_btn(qtbot, base_window):
 def press_back_btn(qtbot, base_window):
     qtbot.mouseClick(base_window.preferences_page.preferences_title_bar.back_btn,
                      Qt.MouseButton.LeftButton)
+
+#> ――――――――――――――― Preferences Page Helpers ―――――――――――――――
+
+def turn_preset_switch_on(base):
+    base.preferences_page.show_presets_switch.setChecked(True)

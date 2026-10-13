@@ -21,7 +21,10 @@ from PyQt6_SwitchControl import SwitchControl
 PARENT_DIR = Path(__file__).resolve().parent.parent #! TEMP
 ICON_PATH = f"{PARENT_DIR}/static/icons/temp-icon.svg" #! TEMP
 
-#> ―――――――――――――――――――――――――――――― Base Structure For All Pages ――――――――――――――――――――――――――――――
+
+#TODO: FIX THOSE TWO TESTS > ADD REGEX TO PRESET TIME FIELDS > ADD WARNING BRF END
+
+#> ―――――――――――――――――――――――――――――― BASE STRUCTURE FOR ALL PAGES ――――――――――――――――――――――――――――――
 
 class Base(QWidget):
     def __init__(self, settings: QSettings | None = None):
@@ -65,7 +68,14 @@ class Base(QWidget):
 
         main_layout.addWidget(self.title_bar)
 
+        self.preferences_page.add_preset_buttons_to_timer_page(
+            container=self.timer_page.preset_buttons_container
+        )
+
+        self.preferences_page.pref_btn_signal.connect(self.set_time_from_btn_to_main_timer)
+
         self.stack.addWidget(self.timer_page)
+
         self.stack.addWidget(self.preferences_page)
         self.stack.addWidget(self.alarm_page)
 
@@ -91,6 +101,8 @@ class Base(QWidget):
         QApplication.instance().aboutToQuit.connect(self.settings.sync)
 
         self.update_tray()
+        self.update_presets_times(switch_toggle=self.prefs.get("show_presets"))
+        
 
 
     #> ――――――――――――――― USER SAVED PREFERENCES ―――――――――――――――
@@ -107,8 +119,9 @@ class Base(QWidget):
     def apply_preference(self, key: str, value) -> None:
         if key == "close_to_tray":
             self.update_tray()
-        elif key == "alarm_sound":
-            pass
+        elif key == "show_presets":
+            self.update_presets_times(switch_toggle=value)
+
 
 
     #* This event comes from by the custom title bar's window().close() event
@@ -120,7 +133,7 @@ class Base(QWidget):
             return
         super().closeEvent(event)
 
-    #> ――――――――――――――― System Tray Related ―――――――――――――――
+    #> ――――――――――――――― SYSTEM TRAY ―――――――――――――――
     
     def config_tray(self):
         self.tray_icon.setIcon(QIcon(ICON_PATH))
@@ -168,7 +181,7 @@ class Base(QWidget):
         self.raise_()
         self.activateWindow()
 
-    #> ――――――――――――――― Preferences Page Related ―――――――――――――――
+    #> ――――――――――――――― PREFERENCE PAGE BACK AND FORWARD ―――――――――――――――
 
     def show_preferences_page(self) -> None:
         self.title_bar.hide()
@@ -180,7 +193,30 @@ class Base(QWidget):
         self.title_bar.show()
         self.stack.setCurrentWidget(self.timer_page)
 
-    #> ――――――――――――――― Alarm Page Related ―――――――――――――――
+
+    #> ――――――――――――――― PRESET TIMES STUFF ―――――――――――――――
+  
+    def update_presets_times(self, switch_toggle) -> None:
+        if not switch_toggle:
+            self.timer_page.preset_buttons_container.setVisible(False)
+            for n in (1, 2, 3):
+                self.preferences_page.preset_time_fields[n].setReadOnly(True)
+                self.preferences_page.preset_time_labels[n].setReadOnly(True)
+
+        else:
+            self.timer_page.preset_buttons_container.setVisible(True)
+            for n in (1, 2, 3):
+                self.preferences_page.preset_time_fields[n].setReadOnly(False)
+                self.preferences_page.preset_time_labels[n].setReadOnly(False)
+
+
+    def set_time_from_btn_to_main_timer(self, time: str) -> None:
+        h, m, s = time[0:2], time[3:5], time[6:8]
+        self.timer_page.hours_field.setText(h)
+        self.timer_page.minutes_field.setText(m)
+        self.timer_page.seconds_field.setText(s)
+
+    #> ――――――――――――――― ALARM PAGE SIGNAL CONNECTIONS ―――――――――――――――
 
     def show_alarm_page(self) -> None:
         if self.tray_icon.isVisible() and self.isHidden():
@@ -205,7 +241,7 @@ class Base(QWidget):
         self.stack.setCurrentWidget(self.timer_page)
         self.timer_page.repeat()
 
-#> ―――――――――――――――――――――――――――――― Title Bar ――――――――――――――――――――――――――――――
+#> ―――――――――――――――――――――――――――――― TITLE BAR ――――――――――――――――――――――――――――――
 
 class TitleBar(QWidget):
     preferences_btn_signal = pyqtSignal()
@@ -237,10 +273,11 @@ class TitleBar(QWidget):
             self.window().windowHandle().startSystemMove()
         super().mousePressEvent(event)        
 
-#> ―――――――――――――――――――――――――――――― Preferences Page ――――――――――――――――――――――――――――――
+#> ―――――――――――――――――――――――――――――― PREFERENCES PAGE ――――――――――――――――――――――――――――――
 
 class PreferencesPage(QWidget):
     go_back_signal = pyqtSignal()
+    pref_btn_signal = pyqtSignal(str)
 
     def __init__(self, prefs: Preferences):
         super().__init__()
@@ -248,9 +285,11 @@ class PreferencesPage(QWidget):
         self.preferences_title_bar = PreferencesPageTitleBar()
 
         self.close_to_tray_switch = self.make_switch(key="close_to_tray")
-
+        
         self.show_presets_switch = self.make_switch(key="show_presets")
-        # self.preset_time_fields = {n: self.make}
+        self.preset_time_fields: dict = {n: self.make_preset_time_field(n) for n in (1, 2, 3)}
+        self.preset_time_labels: dict = {n: self.make_preset_label_field(n) for n in (1, 2, 3)}
+        self.preset_buttons: dict = {n: self.make_preset_button(n) for n in (1, 2, 3)}
 
         self.preferences_title_bar.back_signal.connect(self.go_back_signal)
 
@@ -269,18 +308,19 @@ class PreferencesPage(QWidget):
         body_layout.setSpacing(12)
         body_layout.addLayout(self.row("When clicking the close button, minimize to tray", self.close_to_tray_switch))
         body_layout.addLayout(self.row("Add preset times to timer page", self.show_presets_switch))
-        # for n in range(3):
-        #     body_layout.addLayout(self.row())
+        body_layout.addLayout(self.row(f"", self.preset_time_fields[1], self.preset_time_fields[2], self.preset_time_fields[3]))
+        body_layout.addLayout(self.row(f"", self.preset_time_labels[1], self.preset_time_labels[2], self.preset_time_labels[3]))
 
         preferences_page_layout.addLayout(body_layout)
 
 
 
     @staticmethod
-    def row(text: str, *widgets: QWidget) -> QHBoxLayout:
+    def row(text: str | None, *widgets: QWidget) -> QHBoxLayout:
         layout = QHBoxLayout()
-        layout.addWidget(QLabel(text))
-        layout.addStretch()
+        if text: #* Preset times don't have any text
+            layout.addWidget(QLabel(text))
+            layout.addStretch()
         for widget in widgets:
             layout.addWidget(widget)
         return layout
@@ -288,23 +328,62 @@ class PreferencesPage(QWidget):
 
     def make_switch(self, key: str) -> SwitchControl:
         #* .get() goes to the DEFAULT_PREFERENCES dict to fetch the boolean
-        switch = SwitchControl(checked=self.prefs.get(key))
-        switch.toggled.connect(lambda checked, k=key: self.prefs.set(k, checked))
+        switch = SwitchControl(checked=self.prefs.get(key=key))
+        switch.toggled.connect(lambda checked, k=key: self.prefs.set(key=k, value=checked))
         return switch
 
+    #> ――――――――――――――― PRESET TIMES ―――――――――――――――
 
     def make_preset_time_field(self, n: int) -> QLineEdit:
         field = QLineEdit()
-        field.setInputMask("99:99:99")
-        # field.setText()
-           
+        field.setInputMask("99:99:99") #TODO: Gotta add the regex from timer page to this
+        field.setText(self.prefs.get(key=f"preset_time_0{n}"))
+        field.editingFinished.connect(lambda n=n: self.save_preset_time(n))
+        return field
 
-    # def save_preset_time(self, n: int) -> None:
-    #     field = self.preset_time_fields[n]
-    #     parsed = QTime.fromString(field.text(), "HH:mm:ss")
-    #     if not parsed.isValid() or parsed == QTime(0, 0, 0):
-    #         field.setText()
 
+    def make_preset_label_field(self, n: int) -> QLineEdit:
+        #* The constructor argument sets the default text to the field
+        field = QLineEdit(self.prefs.get(key=f"preset_label_0{n}"))
+        field.editingFinished.connect(
+            lambda n=n, field=field:
+            self.prefs.set(
+                key=f"preset_label_0{n}",
+                value=field.text())
+            )
+        return field
+
+
+    def save_preset_time(self, n: int) -> None:
+        field = self.preset_time_fields[n]
+        parsed = QTime.fromString(field.text(), "HH:mm:ss")
+        if not parsed.isValid() or parsed == QTime(0, 0, 0):
+            field.setText(self.prefs.get(key=f"preset_time_0{n}"))
+            return
+        text = parsed.toString("HH:mm:ss")
+        field.setText(text)
+        self.prefs.set(key=f"preset_time_0{n}", value=text)
+
+
+    def make_preset_button(self, n: int) -> QPushButton:
+        button = QPushButton()
+        time: str = self.prefs.get(key=f"preset_time_0{n}")
+        label: str = self.prefs.get(key=f"preset_label_0{n}")
+        button.setText(f"{time}\n{label}")
+        button.clicked.connect(lambda: self.pref_btn_signal.emit(time))
+        return button
+
+
+    def add_preset_buttons_to_timer_page(self, container: QWidget) -> None:
+        #* This layout needs to be in a QWidget acting as a container
+        #* so it can be set to visible/not visible
+        preset_buttons_layout = QHBoxLayout(container)
+        helpers.add_widget_to_layout(
+            layout=preset_buttons_layout,
+            widgets=[self.preset_buttons[1], self.preset_buttons[2], self.preset_buttons[3]]
+        )
+
+#> ―――――――――――――――――――――――――――――― PREFERENCES PAGE'S TITLE BAR ――――――――――――――――――――――――――――――
         
 class PreferencesPageTitleBar(QWidget):
     back_signal = pyqtSignal()
@@ -320,12 +399,13 @@ class PreferencesPageTitleBar(QWidget):
 
         self.back_btn.clicked.connect(self.back_signal)        
 
+
     def mousePressEvent(self, event):
             if event.button() == Qt.MouseButton.LeftButton:
                 self.window().windowHandle().startSystemMove()
             super().mousePressEvent(event)
 
-#> ―――――――――――――――――――――――――――――― Timer Page ――――――――――――――――――――――――――――――
+#> ―――――――――――――――――――――――――――――― TIMER PAGE ――――――――――――――――――――――――――――――
 
 class TimerPage(QWidget):
     alarm_signal = pyqtSignal()
@@ -379,6 +459,8 @@ class TimerPage(QWidget):
         timer_page_layout = QVBoxLayout()
         self.setLayout(timer_page_layout)
 
+        self.preset_buttons_container = QWidget()
+
         self.start_and_pause_btn.setIcon(QIcon(ICON_PATH)) #! Placeholder
         self.cancel_btn.setIcon(QIcon(ICON_PATH)) #! Placeholder
         self.start_and_pause_btn.setText(">") #! Temp (to delete)
@@ -411,6 +493,7 @@ class TimerPage(QWidget):
             ]
         )
 
+        timer_page_layout.addWidget(self.preset_buttons_container)
         helpers.add_layout_to_layout(
             parent_layout=timer_page_layout,
             child_layouts=[
@@ -420,7 +503,6 @@ class TimerPage(QWidget):
         )
 
         #TODO STYLE: If user clicks on start button without an input, a red highlight displays on the digits fields
-
 
     #* When timer is not on, by default, cancel button is disabled. If user inputs anything,
     #* then it sets the button enabled. And if the user manually clears the fields,
@@ -497,7 +579,7 @@ class TimerPage(QWidget):
             field.setText(f"{value:02d}")
         self.start_timer()
 
-#> ―――――――――――――――――――――――――――――― Alarm Page ――――――――――――――――――――――――――――――
+#> ―――――――――――――――――――――――――――――― ALARM PAGE ――――――――――――――――――――――――――――――
 
 class AlarmPage(QWidget):
     repeat_btn_signal = pyqtSignal()
@@ -515,11 +597,10 @@ class AlarmPage(QWidget):
         self.repeat_btn = QPushButton(self)
         self.stop_btn = QPushButton(self)
 
-        self.initAlarmPageUI()
+        self.initUI()
 
 
-    def initAlarmPageUI(self):
-
+    def initUI(self):
         alarm_page_main_layout = QVBoxLayout()
         self.setLayout(alarm_page_main_layout)
         

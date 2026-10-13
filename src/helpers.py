@@ -13,8 +13,6 @@ if TYPE_CHECKING:
         QLabel,
     )
 
-
-
 #! MIGHT BE USELESS NOW
 def add_widget_to_layout(
     layout: QVBoxLayout | QHBoxLayout,

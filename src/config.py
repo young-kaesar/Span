@@ -31,11 +31,11 @@ DEFAULT_PREFERENCES = {
 
     "show_presets": False,
     "preset_time_01": "00:30:00",
-    "preset_label_01": "30 min",
+    "preset_label_01": "Language Learning",
     "preset_time_02": "01:00:00",
-    "preset_label_02": "1 hr",
+    "preset_label_02": "Reading Session",
     "preset_time_03": "03:00:00",
-    "preset_label_03": "3 hrs",
+    "preset_label_03": "Work Stuff",
 
 }
 
