@@ -1,5 +1,5 @@
 from PyQt6.QtCore import QObject, QSettings, pyqtSignal
-from .config import DEFAULT_PREFERENCES, CHOICES
+from .config import DEFAULT_PREFERENCES, CHOICES, PATTERNS
 
 
 class Preferences(QObject):
@@ -21,6 +21,10 @@ class Preferences(QObject):
 
         if key in CHOICES and value not in CHOICES[key]:
             return default
+        #* Preset time fields
+        if key in PATTERNS and not PATTERNS[key].fullmatch(value):
+            return default
+        
         return value
 
 
@@ -28,6 +32,8 @@ class Preferences(QObject):
     def set(self, key: str, value: object) -> None:
         if key not in DEFAULT_PREFERENCES:
             raise KeyError(key)
+        if key in PATTERNS and not PATTERNS[key].fullmatch(value):
+            raise ValueError(f"{value!r} is not a valid value for {key}")
         if value == self.get(key):
             return
         self.settings.setValue(key, value)

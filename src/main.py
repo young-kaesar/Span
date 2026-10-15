@@ -1,7 +1,8 @@
 import sys, os
 from . import helpers
-from.config import ALARM_SOUNDS, INFINITE_LOOP, PREVIEW_LOOP
+from.config import PRESET_TIME_TYPING_REGEX, TEMP_LOCK_DIR, WARNING_OPTIONS, INSTANCE_SOCKET_NAME
 from .preferences import Preferences
+from .single_instance import SingleInstanceMessenger
 from datetime import datetime
 from pathlib import Path
 
@@ -13,24 +14,22 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtGui import QIcon, QRegularExpressionValidator, QAction
 from PyQt6.QtCore import (
     QRegularExpression, QTime, QTimer, QUrl, pyqtSignal, QSettings, QStandardPaths,
-    QCoreApplication, Qt
+    QCoreApplication, Qt, QLockFile
 )
-from PyQt6.QtMultimedia import QSoundEffect, QMediaDevices
 from PyQt6_SwitchControl import SwitchControl
 
 PARENT_DIR = Path(__file__).resolve().parent.parent #! TEMP
 ICON_PATH = f"{PARENT_DIR}/static/icons/temp-icon.svg" #! TEMP
 
 
-#TODO: FIX THOSE TWO TESTS > ADD REGEX TO PRESET TIME FIELDS > ADD WARNING BRF END
+#TODO: ADD WARNING BRF END
 
 #> ―――――――――――――――――――――――――――――― BASE STRUCTURE FOR ALL PAGES ――――――――――――――――――――――――――――――
 
 class Base(QWidget):
     def __init__(self, settings: QSettings | None = None):
         super().__init__()
-        QCoreApplication.setOrganizationName("young-kaesar")
-        QCoreApplication.setApplicationName("Span")
+        QCoreApplication.setApplicationName("Span") #! xxx
 
         self.settings = settings if settings is not None else self.mk_settings_dir() 
         self.prefs = Preferences(self.settings)
@@ -84,6 +83,7 @@ class Base(QWidget):
         self.title_bar.preferences_btn_signal.connect(self.show_preferences_page)
         self.preferences_page.go_back_signal.connect(self.back_to_timer_page)
 
+        #* When the time's up, the signal changes to the separate alarm page
         self.timer_page.alarm_signal.connect(self.show_alarm_page)
 
         self.alarm_page.stop_btn_signal.connect(self.stop_timer_alarm)
@@ -108,11 +108,11 @@ class Base(QWidget):
     #> ――――――――――――――― USER SAVED PREFERENCES ―――――――――――――――
         
     def mk_settings_dir(self) -> QSettings:
-        user_app_data_dir = QStandardPaths.writableLocation(
-            QStandardPaths.StandardLocation.AppDataLocation
+        prefs_dir = QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.AppConfigLocation
         )
-        os.makedirs(user_app_data_dir, exist_ok=True)
-        config_path = os.path.join(user_app_data_dir, "config.ini")
+        os.makedirs(prefs_dir, exist_ok=True)
+        config_path = os.path.join(prefs_dir, "config.ini")
         return QSettings(config_path, QSettings.Format.IniFormat)
 
 
@@ -121,6 +121,10 @@ class Base(QWidget):
             self.update_tray()
         elif key == "show_presets":
             self.update_presets_times(switch_toggle=value)
+        elif key.startswith("preset_"):
+            #* Every time a label or time is saved, the respective button that is displayed
+            #* on the timer page is updated instantaneously with the new value
+            self.preferences_page.refresh_preset_buttons()
 
 
 
@@ -211,10 +215,19 @@ class Base(QWidget):
 
 
     def set_time_from_btn_to_main_timer(self, time: str) -> None:
-        h, m, s = time[0:2], time[3:5], time[6:8]
-        self.timer_page.hours_field.setText(h)
-        self.timer_page.minutes_field.setText(m)
-        self.timer_page.seconds_field.setText(s)
+        #* Prevents a button from setting the time in an existing countdown
+        if self.timer_page.time.isValid():
+            return
+
+        parsed = QTime.fromString(time, "HH:mm:ss")
+        if not parsed.isValid():
+            return
+
+        values = (parsed.hour(), parsed.minute(), parsed.second())
+        for field, value in zip(self.timer_page.digits_fields, values):
+            field.setText(f"{value:02d}")
+
+        self.timer_page.start_timer()
 
     #> ――――――――――――――― ALARM PAGE SIGNAL CONNECTIONS ―――――――――――――――
 
@@ -222,7 +235,10 @@ class Base(QWidget):
         if self.tray_icon.isVisible() and self.isHidden():
             self.reveal()
 
+        #* Alarm page shouldn't have a title bar. Its two buttons is what decides things
         self.title_bar.hide()
+
+        #TODO starting the infinite loop alarm sound goes here
 
         #* This clock that is initialized is the one to display the current time
         self.alarm_page.start_current_time_clock()
@@ -230,12 +246,14 @@ class Base(QWidget):
 
 
     def stop_timer_alarm(self) -> None:
+        #TODO stopping the alarm sound goes here
         self.alarm_page.stop_current_time_clock()
         self.title_bar.show()
         self.stack.setCurrentWidget(self.timer_page)
 
         
     def repeat_timer(self) -> None:
+        #TODO stopping the alarm sound goes here
         self.alarm_page.stop_current_time_clock()
         self.title_bar.show()
         self.stack.setCurrentWidget(self.timer_page)
@@ -275,6 +293,16 @@ class TitleBar(QWidget):
 
 #> ―――――――――――――――――――――――――――――― PREFERENCES PAGE ――――――――――――――――――――――――――――――
 
+class PresetTimeValidator(QRegularExpressionValidator):
+    def __init__(self, fallback):
+        super().__init__(QRegularExpression(PRESET_TIME_TYPING_REGEX))
+        self.fallback = fallback
+
+
+    def fixup(self, text: str) -> str:
+        return helpers.normalize_time(text) or self.fallback()
+
+
 class PreferencesPage(QWidget):
     go_back_signal = pyqtSignal()
     pref_btn_signal = pyqtSignal(str)
@@ -290,6 +318,9 @@ class PreferencesPage(QWidget):
         self.preset_time_fields: dict = {n: self.make_preset_time_field(n) for n in (1, 2, 3)}
         self.preset_time_labels: dict = {n: self.make_preset_label_field(n) for n in (1, 2, 3)}
         self.preset_buttons: dict = {n: self.make_preset_button(n) for n in (1, 2, 3)}
+        self.refresh_preset_buttons()
+
+        self.warning_bfr_end = self.make_combo_box(key="warning_bfr_end", options=WARNING_OPTIONS)
 
         self.preferences_title_bar.back_signal.connect(self.go_back_signal)
 
@@ -310,6 +341,7 @@ class PreferencesPage(QWidget):
         body_layout.addLayout(self.row("Add preset times to timer page", self.show_presets_switch))
         body_layout.addLayout(self.row(f"", self.preset_time_fields[1], self.preset_time_fields[2], self.preset_time_fields[3]))
         body_layout.addLayout(self.row(f"", self.preset_time_labels[1], self.preset_time_labels[2], self.preset_time_labels[3]))
+        body_layout.addLayout(self.row("Warning before end", self.warning_bfr_end))
 
         preferences_page_layout.addLayout(body_layout)
 
@@ -332,46 +364,73 @@ class PreferencesPage(QWidget):
         switch.toggled.connect(lambda checked, k=key: self.prefs.set(key=k, value=checked))
         return switch
 
+
+    def make_combo_box(self, key: str, options: dict) -> QComboBox:
+        combo = QComboBox()
+        
+        #* e.g. label=5min and value=5 
+        for label, value in options.items():
+            combo.addItem(label, value)
+
+        #* The index of a combo item will never be under 0
+        combo.setCurrentIndex(max(combo.findData(self.prefs.get(key=key)), 0))
+        combo.activated.connect(lambda index, k=key, c=combo: self.prefs.set(key=key, value=c.itemData(index)))
+        return combo
+
     #> ――――――――――――――― PRESET TIMES ―――――――――――――――
 
     def make_preset_time_field(self, n: int) -> QLineEdit:
-        field = QLineEdit()
-        field.setInputMask("99:99:99") #TODO: Gotta add the regex from timer page to this
-        field.setText(self.prefs.get(key=f"preset_time_0{n}"))
+        key = f"preset_time_0{n}"
+        field = QLineEdit(self.prefs.get(key=key))
+        field.setPlaceholderText("00:00:00")
+        field.setValidator(PresetTimeValidator(fallback=lambda: self.prefs.get(key=key)))
         field.editingFinished.connect(lambda n=n: self.save_preset_time(n))
         return field
+
+
+    #* Whenever one of the preset time fields is edited, this is called to save the settings
+    def save_preset_time(self, n: int) -> None:
+        key = f"preset_time_0{n}"
+        field = self.preset_time_fields[n]
+        #* This helps lazy editing like "3: 30" to become "03:30:00"
+        time = helpers.normalize_time(text=field.text()) or self.prefs.get(key=key)
+        field.setText(time)
+        self.prefs.set(key=f"preset_time_0{n}", value=time)
 
 
     def make_preset_label_field(self, n: int) -> QLineEdit:
         #* The constructor argument sets the default text to the field
         field = QLineEdit(self.prefs.get(key=f"preset_label_0{n}"))
-        field.editingFinished.connect(
-            lambda n=n, field=field:
-            self.prefs.set(
-                key=f"preset_label_0{n}",
-                value=field.text())
-            )
+        field.editingFinished.connect(lambda n=n: self.save_preset_label(n))
         return field
 
 
-    def save_preset_time(self, n: int) -> None:
-        field = self.preset_time_fields[n]
-        parsed = QTime.fromString(field.text(), "HH:mm:ss")
-        if not parsed.isValid() or parsed == QTime(0, 0, 0):
-            field.setText(self.prefs.get(key=f"preset_time_0{n}"))
-            return
-        text = parsed.toString("HH:mm:ss")
-        field.setText(text)
-        self.prefs.set(key=f"preset_time_0{n}", value=text)
+    def save_preset_label(self, n: int) -> None:
+        field = self.preset_time_labels[n]
+        label = field.text().strip()
+        #* Despite this function being the one connected to after finishing editing a field
+        #* it resets the text to the field again, so it strips any whitespace
+        field.setText(label)
+        self.prefs.set(key=f"preset_label_0{n}", value=label)
 
 
     def make_preset_button(self, n: int) -> QPushButton:
         button = QPushButton()
-        time: str = self.prefs.get(key=f"preset_time_0{n}")
-        label: str = self.prefs.get(key=f"preset_label_0{n}")
-        button.setText(f"{time}\n{label}")
-        button.clicked.connect(lambda: self.pref_btn_signal.emit(time))
+        button.setFixedWidth(170) #! Temp value
+        key = f"preset_time_0{n}"
+        button.clicked.connect(
+            lambda _checked: self.pref_btn_signal.emit(self.prefs.get(key=key))
+        )
         return button
+
+
+    def refresh_preset_buttons(self) -> None:
+        for n, button in self.preset_buttons.items():
+            time = self.prefs.get(key=f"preset_time_0{n}")
+            label = self.prefs.get(key=f"preset_label_0{n}")
+            if len(label) > 20:
+                label = f"{label[0:20]}..."
+            button.setText(f"{time}\n{label}")
 
 
     def add_preset_buttons_to_timer_page(self, container: QWidget) -> None:
@@ -536,7 +595,7 @@ class TimerPage(QWidget):
                 return
             
             self.time = tm
-            #* Stores the last session setup the user used, so it can be repeated
+            #* Stores the last session used, so it can be repeated if wanted
             self.last_time = tm 
         
         self.timer.start(self.resume_ms)
@@ -565,6 +624,8 @@ class TimerPage(QWidget):
         self.hours_field.setText(str(digits[0]) if self.time.hour() >=10 else f"0{digits[0]}")
         self.minutes_field.setText(str(digits[1]) if self.time.minute() >= 10 else f"0{digits[1]}")
         self.seconds_field.setText(str(digits[2]) if self.time.second() >= 10 else f"0{digits[2]}")
+
+        #TODO warning bfr end
 
         if self.time == QTime(0, 0, 0):
             self.clear_timer()
@@ -649,9 +710,23 @@ class AlarmPage(QWidget):
 
 def main():
     app = QApplication(sys.argv)
+
+    lock = QLockFile(TEMP_LOCK_DIR)
+    if not lock.tryLock(100):
+        answered = SingleInstanceMessenger.ask_running_instance_to_show(INSTANCE_SOCKET_NAME)
+        sys.exit(0 if answered else 1)
+
+    messenger = SingleInstanceMessenger(INSTANCE_SOCKET_NAME)
+
     timer_app = Base()
+    messenger.show_requested.connect(timer_app.reveal)
+
     timer_app.show()
-    sys.exit(app.exec())
+    timer_app.reveal()
+
+    exit_ = app.exec()
+    lock.unlock()
+    sys.exit(exit_)
 
 
 if __name__ == "__main__":

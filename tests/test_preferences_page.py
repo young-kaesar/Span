@@ -35,7 +35,11 @@ def test_show_preferences_switch_fields_read_only_dynamically(qtbot, base):
             assert base.preferences_page.preset_time_labels[n].isReadOnly()
 
 
-def test_preferences_btn_display_and_disappear_dynamically(qtbot, base):
-    press_preferences_btn(qtbot, base)
+def test_preset_btns_display_and_disappear_dynamically(base):
+    #* Timer page's container that is a widget, not a layout
+    container = base.timer_page.preset_buttons_container
+    assert container.isHidden()
     turn_preset_switch_on(base)
-    assert base.timer_page.preset_buttons_container.isVisible()
+    assert not container.isHidden()
+    base.preferences_page.show_presets_switch.setChecked(False)
+    assert container.isHidden()

@@ -18,6 +18,10 @@ def turn_switch_on(base) -> None:
     base.preferences_page.close_to_tray_switch.setChecked(True)
 
 
+def tray_action(base, text: str):
+    return next(action for action in base.tray_menu.actions() if action.text() == text)
+
+
 def test_switch_saves_the_preference(base):
     assert base.prefs.get(key="close_to_tray") is False
     turn_switch_on(base)
@@ -90,19 +94,19 @@ def test_tray_menu_show_option_brings_the_window_back(with_tray, base):
     base.show()
     try_to_close(base)
     assert base.isHidden()
-    show_action = base.tray_menu.actions()[0]
+    show_action = tray_action(base, "Show")
     show_action.trigger()
     assert base.isVisible()
 
 
-# def test_tray_menu_quit_option_removes_icon_and_quits_app(with_tray, base, monkeypatch):
-#     quit_mock = Mock()
-#     monkeypatch.setattr(QApplication, "quit", quit_mock)
-#     turn_switch_on(base)
-#     quit_action = base.tray_menu.actions()[1]
-#     quit_action.trigger()
-#     quit_mock.assert_called_once()
-#     assert not base.tray_icon.isVisible()
+def test_tray_menu_quit_option_removes_icon_and_quits_app(with_tray, base, monkeypatch):
+    quit_mock = Mock()
+    monkeypatch.setattr(QApplication, "quit", quit_mock)
+    turn_switch_on(base)
+    quit_action = tray_action(base, "Quit")
+    quit_action.trigger()
+    quit_mock.assert_called_once()
+    assert not base.tray_icon.isVisible()
 
 
 def test_alarm_page_brings_hidden_window_back(with_tray, base):
