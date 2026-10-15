@@ -1,2 +1,39 @@
 from PyQt6.QtCore import QObject, QUrl
 from PyQt6.QtMultimedia import QSoundEffect, QMediaDevices
+from .config import ALARM_SOUNDS, INFINITE_LOOP, PREVIEW_LOOP
+
+
+class AlarmPlayer(QObject):
+    def __init__(self, sound_key: str):
+        super().__init__()
+        self.effect = QSoundEffect(self)
+        self.effect.setAudioDevice(QMediaDevices.defaultAudioOutput())
+        self.set_sound(sound_key)
+
+
+    def set_sound(self, key: str) -> None:
+        path = ALARM_SOUNDS.get(key)
+        self.effect.stop()
+        self.effect.setMuted(path is None)
+        if path is not None:
+            self.effect.setSource(QUrl.fromLocalFile(str(path)))
+
+
+    def preview(self) -> None:
+        self._play(PREVIEW_LOOP) #* 3
+
+
+    def start(self) -> None:
+        self._play(INFINITE_LOOP)
+
+
+    def stop(self) -> None:
+        self.effect.stop()
+
+
+    def _play(self, loop: int) -> None:
+        self.effect.stop()
+        if self.effect.isMuted():
+            return
+        self.effect.setLoopCount(loop)
+        self.effect.play()

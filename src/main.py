@@ -39,7 +39,7 @@ class Base(QWidget):
 
         self.title_bar = TitleBar()
         self.preferences_page = PreferencesPage(self.prefs)
-        self.timer_page = TimerPage()
+        self.timer_page = TimerPage(self.prefs)
         self.alarm_page = AlarmPage()
         self.stack = QStackedWidget(self)
         
@@ -125,6 +125,9 @@ class Base(QWidget):
             #* Every time a label or time is saved, the respective button that is displayed
             #* on the timer page is updated instantaneously with the new value
             self.preferences_page.refresh_preset_buttons()
+        elif key == "warning_bfr_end":
+            self.timer_page.update_warning_bfr_end()
+
 
 
 
@@ -368,7 +371,7 @@ class PreferencesPage(QWidget):
     def make_combo_box(self, key: str, options: dict) -> QComboBox:
         combo = QComboBox()
         
-        #* e.g. label=5min and value=5 
+        #* e.g. label=5 min and value=5 
         for label, value in options.items():
             combo.addItem(label, value)
 
@@ -469,8 +472,11 @@ class PreferencesPageTitleBar(QWidget):
 class TimerPage(QWidget):
     alarm_signal = pyqtSignal()
 
-    def __init__(self):
+    def __init__(self, prefs: Preferences):
         super().__init__()
+        self.prefs = prefs
+        self.warning_bfr_end = self.prefs.get(key="warning_bfr_end")
+
         self.hours_field = QLineEdit(self)
         self.minutes_field = QLineEdit(self)
         self.seconds_field = QLineEdit(self)
@@ -561,7 +567,15 @@ class TimerPage(QWidget):
             ]
         )
 
+        self.update_warning_bfr_end()
+
         #TODO STYLE: If user clicks on start button without an input, a red highlight displays on the digits fields
+
+
+
+
+    def update_warning_bfr_end(self):
+        self.warning_bfr_end = self.prefs.get(key="warning_bfr_end")
 
     #* When timer is not on, by default, cancel button is disabled. If user inputs anything,
     #* then it sets the button enabled. And if the user manually clears the fields,
@@ -625,11 +639,15 @@ class TimerPage(QWidget):
         self.minutes_field.setText(str(digits[1]) if self.time.minute() >= 10 else f"0{digits[1]}")
         self.seconds_field.setText(str(digits[2]) if self.time.second() >= 10 else f"0{digits[2]}")
 
-        #TODO warning bfr end
+        #* If it's not off (0) and current time subtracted by the warning value (in seconds) = end
+        if self.warning_bfr_end and self.time.addSecs(- self.warning_bfr_end * 60) == QTime(0, 0, 0):
+            #todo flash taskbar
+            #todo play one time notif sound
+            print("warning!!!")
 
         if self.time == QTime(0, 0, 0):
             self.clear_timer()
-            self.alarm_signal.emit() #* This changes to the alarm page
+            self.alarm_signal.emit() #* Changes to the alarm page
             print("ENDED") #! TEMP
             return
 
