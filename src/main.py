@@ -469,7 +469,7 @@ class ChooseAlarmSoundDialog(QDialog):
         self.prefs = prefs
         self.custom_title_bar = DialogTitleBar()
 
-        self.alarm_player = AlarmPlayer(sound_key="sample1")
+        self.alarm_player = AlarmPlayer(sound_key="")
 
         self.btn_group = QButtonGroup(self)
 
@@ -492,32 +492,50 @@ class ChooseAlarmSoundDialog(QDialog):
 
         btn_group_layout = QVBoxLayout()
 
-        
+        #! temp btn name
         button1 = self.make_radio_btn(key="sample1")
         self.btn_group.addButton(button1)
         btn_group_layout.addWidget(button1)
 
+        #! temp btn name
         button2 = self.make_radio_btn(key="sample2")
         self.btn_group.addButton(button2)
         btn_group_layout.addWidget(button2)
 
+        #! temp btn name
+        button3 = self.make_radio_btn(key="off")
+        self.btn_group.addButton(button3)
+        btn_group_layout.addWidget(button3)
 
         alarm_dialog_layout.addLayout(btn_group_layout)
+
+        
         
         #* .close is built-in. it calls closeEvent
-        self.custom_title_bar.close_dialog_signal.connect(self.close)
+        self.custom_title_bar.close_dialog_signal.connect(self.close_dialog)
 
 
     def make_radio_btn(self, key: str):
-        alarm_sound_name = ALARM_SOUNDS[key].stem
+        alarm_sound_name = ALARM_SOUNDS[key].stem if key != "off" else ALARM_SOUNDS[key]
         btn = QRadioButton(alarm_sound_name)
+        btn.clicked.connect(lambda: self.save_choice_and_play_preview(sound_key=key, button=btn))
         return btn
+
+
+    def save_choice_and_play_preview(self, sound_key: str, button: QRadioButton):
+        self.alarm_player.set_sound(key=sound_key)
+        self.alarm_player.play_preview()
+        
+        
+        self.prefs.set(key="alarm_sound", value=sound_key)
+        # refresh which one is toggled
+        # refresh button display
         
 
 
-
-    def play_preview_sound(self, key: str):
-        pass
+    def close_dialog(self):
+        self.alarm_player.stop_playing()
+        self.close()
 
 
 class DialogTitleBar(QWidget):

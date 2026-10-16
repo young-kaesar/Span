@@ -44,12 +44,13 @@ WARNING_OPTIONS = {
 }
 
 ALARM_SOUNDS = {
-    #! Placeholder names
-    "sample1": ALARMS_DIR / "sample.wav",
-    "sample2": ALARMS_DIR / "sample2.wav",
-    "sample3": ALARMS_DIR / "sample3.wav",
-    "sample4": ALARMS_DIR / "sample4.wav",
-    "sample5": ALARMS_DIR / "sample5.wav",
+    #! Placeholder names for both the keys and file names
+    "sample1": ALARMS_DIR / "ding.wav",
+    "sample2": ALARMS_DIR / "blop.wav",
+    "sample3": ALARMS_DIR / "tudu.wav",
+    "sample4": ALARMS_DIR / "blum.wav",
+    "sample5": ALARMS_DIR / "tan.wav",
+    "off": "Off",
 
     "warning_bfr_end_notif": ALARMS_DIR / "notif.wav"
 

@@ -7,7 +7,7 @@ class AlarmPlayer(QObject):
     def __init__(self, sound_key: str):
         super().__init__()
         self.effect = QSoundEffect(self)
-        self.effect.setAudioDevice(QMediaDevices.defaultAudioOutput())
+        # self.effect.setAudioDevice(QMediaDevices.defaultAudioOutput())
         self.set_sound(sound_key)
 
 
@@ -19,11 +19,11 @@ class AlarmPlayer(QObject):
             self.effect.setSource(QUrl.fromLocalFile(str(path)))
 
 
-    def preview(self) -> None:
+    def play_preview(self) -> None:
         self._play(PREVIEW_LOOP) #* 3
 
 
-    def start(self) -> None:
+    def play_infinite_loop(self) -> None:
         self._play(INFINITE_LOOP)
 
     
@@ -31,7 +31,7 @@ class AlarmPlayer(QObject):
         self._play(loop=None)
 
 
-    def stop(self) -> None:
+    def stop_playing(self) -> None:
         self.effect.stop()
 
 
