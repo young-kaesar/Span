@@ -1,19 +1,23 @@
 import sys, os
 from . import helpers
-from.config import PRESET_TIME_TYPING_REGEX, TEMP_LOCK_DIR, WARNING_OPTIONS, INSTANCE_SOCKET_NAME
+from.config import (
+    PRESET_TIME_TYPING_REGEX, TEMP_LOCK_DIR, WARNING_OPTIONS, INSTANCE_SOCKET_NAME,
+    ALARM_SOUNDS
+    )
 from .preferences import Preferences
+from .audio import AlarmPlayer
 from .single_instance import SingleInstanceMessenger
 from datetime import datetime
 from pathlib import Path
 
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushButton,
-    QLabel, QCheckBox, QComboBox, QStackedWidget, QFileDialog, QSystemTrayIcon,
-    QMenu, QStyle
+    QLabel, QComboBox, QStackedWidget, QSystemTrayIcon,
+    QMenu, QRadioButton, QButtonGroup, QDialog
     )
-from PyQt6.QtGui import QIcon, QRegularExpressionValidator, QAction
+from PyQt6.QtGui import QIcon, QRegularExpressionValidator, QPixmap
 from PyQt6.QtCore import (
-    QRegularExpression, QTime, QTimer, QUrl, pyqtSignal, QSettings, QStandardPaths,
+    QRegularExpression, QTime, QTimer, pyqtSignal, QSettings, QStandardPaths,
     QCoreApplication, Qt, QLockFile
 )
 from PyQt6_SwitchControl import SwitchControl
@@ -22,14 +26,12 @@ PARENT_DIR = Path(__file__).resolve().parent.parent #! TEMP
 ICON_PATH = f"{PARENT_DIR}/static/icons/temp-icon.svg" #! TEMP
 
 
-#TODO: ADD WARNING BRF END
-
 #> ―――――――――――――――――――――――――――――― BASE STRUCTURE FOR ALL PAGES ――――――――――――――――――――――――――――――
 
 class Base(QWidget):
     def __init__(self, settings: QSettings | None = None):
         super().__init__()
-        QCoreApplication.setApplicationName("Span") #! xxx
+        QCoreApplication.setApplicationName("Span") #! this name might not be final
 
         self.settings = settings if settings is not None else self.mk_settings_dir() 
         self.prefs = Preferences(self.settings)
@@ -39,7 +41,7 @@ class Base(QWidget):
 
         self.title_bar = TitleBar()
         self.preferences_page = PreferencesPage(self.prefs)
-        self.timer_page = TimerPage(self.prefs)
+        self.timer_page = TimerPage(self.prefs, self.tray_icon)
         self.alarm_page = AlarmPage()
         self.stack = QStackedWidget(self)
         
@@ -315,6 +317,8 @@ class PreferencesPage(QWidget):
         self.prefs = prefs
         self.preferences_title_bar = PreferencesPageTitleBar()
 
+        self.tooltip_icon = QLabel(self)
+
         self.close_to_tray_switch = self.make_switch(key="close_to_tray")
         
         self.show_presets_switch = self.make_switch(key="show_presets")
@@ -324,6 +328,11 @@ class PreferencesPage(QWidget):
         self.refresh_preset_buttons()
 
         self.warning_bfr_end = self.make_combo_box(key="warning_bfr_end", options=WARNING_OPTIONS)
+
+        self.change_alarm_btn = QPushButton(self)
+        self.alarm_sound_dialog = ChooseAlarmSoundDialog(self, self.prefs)
+        self.change_alarm_btn.clicked.connect(self.alarm_sound_dialog.exec)
+        #refresh button
 
         self.preferences_title_bar.back_signal.connect(self.go_back_signal)
 
@@ -336,25 +345,33 @@ class PreferencesPage(QWidget):
         preferences_page_layout.setContentsMargins(0, 0, 0, 0)
         preferences_page_layout.setSpacing(0) #! Might be TEMP
         preferences_page_layout.addWidget(self.preferences_title_bar)
+
+        icon_pixmap = QPixmap(ICON_PATH)
+        scaled_tooltip= icon_pixmap.scaledToWidth(20, Qt.TransformationMode.SmoothTransformation)
+        self.tooltip_icon.setPixmap(scaled_tooltip)
+        self.tooltip_icon.setToolTip("test 123")
         
         body_layout = QVBoxLayout()
         body_layout.setContentsMargins(24, 12, 24, 12)
         body_layout.setSpacing(12)
-        body_layout.addLayout(self.row("When clicking the close button, minimize to tray", self.close_to_tray_switch))
-        body_layout.addLayout(self.row("Add preset times to timer page", self.show_presets_switch))
-        body_layout.addLayout(self.row(f"", self.preset_time_fields[1], self.preset_time_fields[2], self.preset_time_fields[3]))
-        body_layout.addLayout(self.row(f"", self.preset_time_labels[1], self.preset_time_labels[2], self.preset_time_labels[3]))
-        body_layout.addLayout(self.row("Warning before end", self.warning_bfr_end))
+        body_layout.addLayout(self.row("When clicking the close button, minimize to tray", None, self.close_to_tray_switch))
+        body_layout.addLayout(self.row("Add preset times to timer page", None, self.show_presets_switch))
+        body_layout.addLayout(self.row(f"", None, self.preset_time_fields[1], self.preset_time_fields[2], self.preset_time_fields[3]))
+        body_layout.addLayout(self.row(f"", None, self.preset_time_labels[1], self.preset_time_labels[2], self.preset_time_labels[3]))
+        body_layout.addLayout(self.row("Warning before end", self.tooltip_icon, self.warning_bfr_end))
+        body_layout.addLayout(self.row("Alarm sound", None, self.change_alarm_btn))
 
         preferences_page_layout.addLayout(body_layout)
 
 
 
     @staticmethod
-    def row(text: str | None, *widgets: QWidget) -> QHBoxLayout:
+    def row(text: str | None, tooltip: QLabel | None, *widgets: QWidget) -> QHBoxLayout:
         layout = QHBoxLayout()
-        if text: #* Preset times don't have any text
+        if text:
             layout.addWidget(QLabel(text))
+            if tooltip:
+                layout.addWidget(tooltip) #! temp icon
             layout.addStretch()
         for widget in widgets:
             layout.addWidget(widget)
@@ -445,6 +462,79 @@ class PreferencesPage(QWidget):
             widgets=[self.preset_buttons[1], self.preset_buttons[2], self.preset_buttons[3]]
         )
 
+
+class ChooseAlarmSoundDialog(QDialog):
+    def __init__(self, parent: PreferencesPage, prefs: Preferences):
+        super().__init__(parent)
+        self.prefs = prefs
+        self.custom_title_bar = DialogTitleBar()
+
+        self.alarm_player = AlarmPlayer(sound_key="sample1")
+
+        self.btn_group = QButtonGroup(self)
+
+        self.initUI()
+
+    def initUI(self):
+        alarm_dialog_layout = QVBoxLayout()
+        self.setLayout(alarm_dialog_layout)
+        alarm_dialog_layout.setContentsMargins(0, 0, 0, 0)
+        alarm_dialog_layout.setSpacing(0)
+        alarm_dialog_layout.addWidget(self.custom_title_bar)
+
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+
+        self.setObjectName("dialog")
+        self.setStyleSheet("#dialog { background-color: #151521; }") #! TEMP COLOR
+
+        self.setFixedSize(385, 425) #! temp values
+
+        btn_group_layout = QVBoxLayout()
+
+        
+        button1 = self.make_radio_btn(key="sample1")
+        self.btn_group.addButton(button1)
+        btn_group_layout.addWidget(button1)
+
+        button2 = self.make_radio_btn(key="sample2")
+        self.btn_group.addButton(button2)
+        btn_group_layout.addWidget(button2)
+
+
+        alarm_dialog_layout.addLayout(btn_group_layout)
+        
+        #* .close is built-in. it calls closeEvent
+        self.custom_title_bar.close_dialog_signal.connect(self.close)
+
+
+    def make_radio_btn(self, key: str):
+        alarm_sound_name = ALARM_SOUNDS[key].stem
+        btn = QRadioButton(alarm_sound_name)
+        return btn
+        
+
+
+
+    def play_preview_sound(self, key: str):
+        pass
+
+
+class DialogTitleBar(QWidget):
+    close_dialog_signal = pyqtSignal()
+
+    def __init__(self):
+        super().__init__()
+        self.close_btn = QPushButton("x", self) #! temp should set an Icon
+
+        dialog_title_bar_layout = QHBoxLayout()
+        self.setLayout(dialog_title_bar_layout)
+        dialog_title_bar_layout.setContentsMargins(8, 6, 8, 6)
+        dialog_title_bar_layout.addStretch()
+        dialog_title_bar_layout.addWidget(self.close_btn)
+
+        self.close_btn.clicked.connect(self.close_dialog_signal)    
+
 #> ―――――――――――――――――――――――――――――― PREFERENCES PAGE'S TITLE BAR ――――――――――――――――――――――――――――――
         
 class PreferencesPageTitleBar(QWidget):
@@ -461,7 +551,7 @@ class PreferencesPageTitleBar(QWidget):
 
         self.back_btn.clicked.connect(self.back_signal)        
 
-
+    #* To move the window around
     def mousePressEvent(self, event):
             if event.button() == Qt.MouseButton.LeftButton:
                 self.window().windowHandle().startSystemMove()
@@ -472,10 +562,13 @@ class PreferencesPageTitleBar(QWidget):
 class TimerPage(QWidget):
     alarm_signal = pyqtSignal()
 
-    def __init__(self, prefs: Preferences):
+    def __init__(self, prefs: Preferences, tray_icon: QSystemTrayIcon):
         super().__init__()
         self.prefs = prefs
         self.warning_bfr_end = self.prefs.get(key="warning_bfr_end")
+        self.notif = AlarmPlayer(sound_key="warning_bfr_end_notif")
+
+        self.tray_icon = tray_icon
 
         self.hours_field = QLineEdit(self)
         self.minutes_field = QLineEdit(self)
@@ -572,7 +665,14 @@ class TimerPage(QWidget):
         #TODO STYLE: If user clicks on start button without an input, a red highlight displays on the digits fields
 
 
-
+    #* For QSystemTrayIcon.showMessage()
+    def message_sys_notif(self):
+        return (
+            "Warning Before End of Timer",
+            f"{self.warning_bfr_end} minutes remaining for the end",
+            QIcon(ICON_PATH), #! TEMP should be the app's logo,
+            4500 #* 4 secs and 500 ms
+        )
 
     def update_warning_bfr_end(self):
         self.warning_bfr_end = self.prefs.get(key="warning_bfr_end")
@@ -641,15 +741,25 @@ class TimerPage(QWidget):
 
         #* If it's not off (0) and current time subtracted by the warning value (in seconds) = end
         if self.warning_bfr_end and self.time.addSecs(- self.warning_bfr_end * 60) == QTime(0, 0, 0):
-            #todo flash taskbar
-            #todo play one time notif sound
-            print("warning!!!")
-
+            self.play_notification()
+            
         if self.time == QTime(0, 0, 0):
             self.clear_timer()
             self.alarm_signal.emit() #* Changes to the alarm page
             print("ENDED") #! TEMP
             return
+
+
+    def play_notification(self):
+        #* For whom doesn't have a system tray enabled but has a before end warning
+        if not self.tray_icon.isVisible(): 
+            self.tray_icon.setVisible(True)
+            self.tray_icon.showMessage(*self.message_sys_notif())
+            self.tray_icon.setVisible(False)
+            self.notif.play_once()
+        else:
+            self.tray_icon.showMessage(*self.message_sys_notif())
+            self.notif.play_once()
 
 
     def repeat(self) -> None:

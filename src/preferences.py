@@ -12,7 +12,7 @@ class Preferences(QObject):
 
 
     def get(self, key: str):
-        default: dict = DEFAULT_PREFERENCES[key]
+        default = DEFAULT_PREFERENCES[key]
 
         try:
             value = self.settings.value(key, default, type=type(default))
