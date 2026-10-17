@@ -24,7 +24,6 @@ DEFAULT_PREFERENCES = {
     "warning_bfr_end": 0,
 
     "alarm_sound": "sample1",
-
 }
 
 PRESET_TIME_PATTERN = re.compile(r"(?!00:00:00)([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]")
@@ -51,9 +50,10 @@ ALARM_SOUNDS = {
     "sample4": ALARMS_DIR / "blum.wav",
     "sample5": ALARMS_DIR / "tan.wav",
 
-    "warning_bfr_end_notif": ALARMS_DIR / "notif.wav"
-
+    "warning_bfr_end_notif": ALARMS_DIR / "notif.wav",
 }
+
+NOTIFICATION_SOUND_KEYS = {"warning_bfr_end_notif"}
 
 INFINITE_LOOP = -2
 PREVIEW_LOOP = 3
@@ -62,5 +62,5 @@ NO_SOUND = "None"
 
 CHOICES = {
     "warning_bfr_end": list(WARNING_OPTIONS.values()),
-    "alarm_sound": list(ALARM_SOUNDS.values()),
+    "alarm_sound": [NO_SOUND, *(key for key in ALARM_SOUNDS if key not in NOTIFICATION_SOUND_KEYS)],
 }

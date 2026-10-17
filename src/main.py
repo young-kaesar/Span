@@ -467,9 +467,13 @@ class PreferencesPage(QWidget):
         )
 
 
+
+
+
+
     def refresh_change_alarm_btn(self):
         sound_key = self.prefs.get(key="alarm_sound")
-        sound_name = ALARM_SOUNDS[sound_key].stem if sound_key != "None" else "None"
+        sound_name = ALARM_SOUNDS[sound_key].stem if sound_key != NO_SOUND else NO_SOUND
         self.change_alarm_btn.setText(sound_name)
 
 
@@ -482,6 +486,7 @@ class ChooseAlarmSoundDialog(QDialog):
         self.alarm_player = AlarmPlayer(sound_key="")
 
         self.btn_group = QButtonGroup(self)
+        self.radio_buttons: dict[str, QRadioButton] = {}
 
         self.initUI()
 
@@ -524,18 +529,25 @@ class ChooseAlarmSoundDialog(QDialog):
 
 
     def make_radio_btn(self, key: str):
-        #* The value that comes from prefs.get() is a key within the ALARM_SOUNDS dict
-        alarm_sound_name = ALARM_SOUNDS[key].stem if key != "None" else "None"
+        alarm_sound_name = ALARM_SOUNDS[key].stem if key != NO_SOUND else NO_SOUND
         btn = QRadioButton(alarm_sound_name)
         btn.clicked.connect(lambda: self.save_choice_and_play_preview(sound_key=key))
+        self.radio_buttons[key] = btn
         return btn
+
+
+    def showEvent(self, event) -> None:
+        saved_button: QRadioButton = self.radio_buttons.get(self.prefs.get(key="alarm_sound"))
+        if saved_button:
+            saved_button.setChecked(True)
+        super().showEvent(event)
 
 
     def save_choice_and_play_preview(self, sound_key: str):
         self.alarm_player.set_sound(key=sound_key)
         self.alarm_player.play_preview()
         self.prefs.set(key="alarm_sound", value=sound_key)       
-
+        
 
     def close_dialog(self):
         self.alarm_player.stop_playing()
