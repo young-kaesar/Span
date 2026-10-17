@@ -1,5 +1,5 @@
 from PyQt6.QtCore import QObject, QUrl
-from PyQt6.QtMultimedia import QSoundEffect, QMediaDevices
+from PyQt6.QtMultimedia import QSoundEffect
 from .config import ALARM_SOUNDS, INFINITE_LOOP, PREVIEW_LOOP
 
 
@@ -7,7 +7,6 @@ class AlarmPlayer(QObject):
     def __init__(self, sound_key: str):
         super().__init__()
         self.effect = QSoundEffect(self)
-        # self.effect.setAudioDevice(QMediaDevices.defaultAudioOutput())
         self.set_sound(sound_key)
 
 

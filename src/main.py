@@ -1,32 +1,35 @@
 import sys, os
-from . import helpers
-from.config import (
-    PRESET_TIME_TYPING_REGEX, TEMP_LOCK_DIR, WARNING_OPTIONS, INSTANCE_SOCKET_NAME,
-    ALARM_SOUNDS, NO_SOUND
-    )
-from .preferences import Preferences
-from .audio import AlarmPlayer
-from .single_instance import SingleInstanceMessenger
+
 from datetime import datetime
 from pathlib import Path
 
+from . import helpers
+from .preferences import Preferences
+from .notifier import send_notification
+from .audio import AlarmPlayer
+from .single_instance import SingleInstanceMessenger
+from .config import (
+    PRESET_TIME_TYPING_REGEX, TEMP_LOCK_DIR, WARNING_OPTIONS, INSTANCE_SOCKET_NAME,
+    ALARM_SOUNDS, NO_SOUND
+    )
+
+from PyQt6_SwitchControl import SwitchControl
+from PyQt6.QtGui import QIcon, QRegularExpressionValidator, QPixmap
+from PyQt6.QtCore import (
+    QRegularExpression, QTime, QTimer, pyqtSignal, QSettings, QStandardPaths,
+    QCoreApplication, Qt, QLockFile
+    )
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushButton,
     QLabel, QComboBox, QStackedWidget, QSystemTrayIcon,
     QMenu, QRadioButton, QButtonGroup, QDialog
     )
-from PyQt6.QtGui import QIcon, QRegularExpressionValidator, QPixmap
-from PyQt6.QtCore import (
-    QRegularExpression, QTime, QTimer, pyqtSignal, QSettings, QStandardPaths,
-    QCoreApplication, Qt, QLockFile
-)
-from PyQt6_SwitchControl import SwitchControl
+
 
 PARENT_DIR = Path(__file__).resolve().parent.parent #! TEMP
 ICON_PATH = f"{PARENT_DIR}/static/icons/temp-icon.svg" #! TEMP
 
 
-#> ―――――――――――――――――――――――――――――― BASE STRUCTURE FOR ALL PAGES ――――――――――――――――――――――――――――――
 
 class Base(QWidget):
     def __init__(self, settings: QSettings | None = None):
@@ -468,9 +471,6 @@ class PreferencesPage(QWidget):
 
 
 
-
-
-
     def refresh_change_alarm_btn(self):
         sound_key = self.prefs.get(key="alarm_sound")
         sound_name = ALARM_SOUNDS[sound_key].stem if sound_key != NO_SOUND else NO_SOUND
@@ -518,9 +518,24 @@ class ChooseAlarmSoundDialog(QDialog):
         btn_group_layout.addWidget(button2)
 
         #! temp btn name
-        button3 = self.make_radio_btn(key=NO_SOUND)
+        button3 = self.make_radio_btn(key="sample3")
         self.btn_group.addButton(button3)
         btn_group_layout.addWidget(button3)
+
+        #! temp btn name
+        button4 = self.make_radio_btn(key="sample4")
+        self.btn_group.addButton(button4)
+        btn_group_layout.addWidget(button4)
+
+        #! temp btn name
+        button5 = self.make_radio_btn(key="sample5")
+        self.btn_group.addButton(button5)
+        btn_group_layout.addWidget(button5)
+
+        #! temp btn name
+        button6 = self.make_radio_btn(key=NO_SOUND)
+        self.btn_group.addButton(button6)
+        btn_group_layout.addWidget(button6)
 
         alarm_dialog_layout.addLayout(btn_group_layout)
 
@@ -600,7 +615,7 @@ class TimerPage(QWidget):
         super().__init__()
         self.prefs = prefs
         self.warning_bfr_end = self.prefs.get(key="warning_bfr_end")
-        self.notif = AlarmPlayer(sound_key="warning_bfr_end_notif")
+        self.notif_sound = AlarmPlayer(sound_key="warning_bfr_end_notif")
 
         self.tray_icon = tray_icon
 
@@ -775,7 +790,7 @@ class TimerPage(QWidget):
 
         #* If it's not off (0) and current time subtracted by the warning value (in seconds) = end
         if self.warning_bfr_end and self.time.addSecs(- self.warning_bfr_end * 60) == QTime(0, 0, 0):
-            self.play_notification()
+            self.play_warning_notif()
             
         if self.time == QTime(0, 0, 0):
             self.clear_timer()
@@ -784,16 +799,13 @@ class TimerPage(QWidget):
             return
 
 
-    def play_notification(self):
-        #* For whom doesn't have a system tray enabled but has a before end warning
-        if not self.tray_icon.isVisible(): 
-            self.tray_icon.setVisible(True)
-            self.tray_icon.showMessage(*self.message_sys_notif())
-            self.tray_icon.setVisible(False)
-            self.notif.play_once()
-        else:
-            self.tray_icon.showMessage(*self.message_sys_notif())
-            self.notif.play_once()
+    def play_warning_notif(self):
+        title, text, icon, timeout, = self.message_sys_notif()
+
+        sent = send_notification(title, text, icon=ICON_PATH, timeout_ms=timeout)
+        if not sent and self.tray_icon.isVisible():
+            self.tray_icon.showMessage(title, text, icon, timeout)
+        self.notif_sound.play_once()
 
 
     def repeat(self) -> None:
