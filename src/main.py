@@ -2,7 +2,7 @@ import sys, os
 from . import helpers
 from.config import (
     PRESET_TIME_TYPING_REGEX, TEMP_LOCK_DIR, WARNING_OPTIONS, INSTANCE_SOCKET_NAME,
-    ALARM_SOUNDS
+    ALARM_SOUNDS, NO_SOUND
     )
 from .preferences import Preferences
 from .audio import AlarmPlayer
@@ -40,7 +40,11 @@ class Base(QWidget):
         self.config_tray()
 
         self.title_bar = TitleBar()
+        
         self.preferences_page = PreferencesPage(self.prefs)
+        self.alarm_sound_dialog = ChooseAlarmSoundDialog(self.preferences_page, self.prefs)
+        self.preferences_page.change_alarm_btn.clicked.connect(self.alarm_sound_dialog.exec)
+    
         self.timer_page = TimerPage(self.prefs, self.tray_icon)
         self.alarm_page = AlarmPage()
         self.stack = QStackedWidget(self)
@@ -129,6 +133,8 @@ class Base(QWidget):
             self.preferences_page.refresh_preset_buttons()
         elif key == "warning_bfr_end":
             self.timer_page.update_warning_bfr_end()
+        elif key == "alarm_sound":
+            self.preferences_page.refresh_change_alarm_btn()
 
 
 
@@ -330,9 +336,7 @@ class PreferencesPage(QWidget):
         self.warning_bfr_end = self.make_combo_box(key="warning_bfr_end", options=WARNING_OPTIONS)
 
         self.change_alarm_btn = QPushButton(self)
-        self.alarm_sound_dialog = ChooseAlarmSoundDialog(self, self.prefs)
-        self.change_alarm_btn.clicked.connect(self.alarm_sound_dialog.exec)
-        #refresh button
+        self.refresh_change_alarm_btn()
 
         self.preferences_title_bar.back_signal.connect(self.go_back_signal)
 
@@ -366,12 +370,12 @@ class PreferencesPage(QWidget):
 
 
     @staticmethod
-    def row(text: str | None, tooltip: QLabel | None, *widgets: QWidget) -> QHBoxLayout:
+    def row(text: str | None, icon: QLabel | None, *widgets: QWidget) -> QHBoxLayout:
         layout = QHBoxLayout()
         if text:
             layout.addWidget(QLabel(text))
-            if tooltip:
-                layout.addWidget(tooltip) #! temp icon
+            if icon:
+                layout.addWidget(icon) #! temp icon
             layout.addStretch()
         for widget in widgets:
             layout.addWidget(widget)
@@ -463,6 +467,12 @@ class PreferencesPage(QWidget):
         )
 
 
+    def refresh_change_alarm_btn(self):
+        sound_key = self.prefs.get(key="alarm_sound")
+        sound_name = ALARM_SOUNDS[sound_key].stem if sound_key != "None" else "None"
+        self.change_alarm_btn.setText(sound_name)
+
+
 class ChooseAlarmSoundDialog(QDialog):
     def __init__(self, parent: PreferencesPage, prefs: Preferences):
         super().__init__(parent)
@@ -503,34 +513,28 @@ class ChooseAlarmSoundDialog(QDialog):
         btn_group_layout.addWidget(button2)
 
         #! temp btn name
-        button3 = self.make_radio_btn(key="off")
+        button3 = self.make_radio_btn(key=NO_SOUND)
         self.btn_group.addButton(button3)
         btn_group_layout.addWidget(button3)
 
         alarm_dialog_layout.addLayout(btn_group_layout)
 
-        
-        
         #* .close is built-in. it calls closeEvent
         self.custom_title_bar.close_dialog_signal.connect(self.close_dialog)
 
 
     def make_radio_btn(self, key: str):
-        alarm_sound_name = ALARM_SOUNDS[key].stem if key != "off" else ALARM_SOUNDS[key]
+        #* The value that comes from prefs.get() is a key within the ALARM_SOUNDS dict
+        alarm_sound_name = ALARM_SOUNDS[key].stem if key != "None" else "None"
         btn = QRadioButton(alarm_sound_name)
-        btn.clicked.connect(lambda: self.save_choice_and_play_preview(sound_key=key, button=btn))
+        btn.clicked.connect(lambda: self.save_choice_and_play_preview(sound_key=key))
         return btn
 
 
-    def save_choice_and_play_preview(self, sound_key: str, button: QRadioButton):
+    def save_choice_and_play_preview(self, sound_key: str):
         self.alarm_player.set_sound(key=sound_key)
         self.alarm_player.play_preview()
-        
-        
-        self.prefs.set(key="alarm_sound", value=sound_key)
-        # refresh which one is toggled
-        # refresh button display
-        
+        self.prefs.set(key="alarm_sound", value=sound_key)       
 
 
     def close_dialog(self):

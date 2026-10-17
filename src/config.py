@@ -50,7 +50,6 @@ ALARM_SOUNDS = {
     "sample3": ALARMS_DIR / "tudu.wav",
     "sample4": ALARMS_DIR / "blum.wav",
     "sample5": ALARMS_DIR / "tan.wav",
-    "off": "Off",
 
     "warning_bfr_end_notif": ALARMS_DIR / "notif.wav"
 
@@ -59,7 +58,7 @@ ALARM_SOUNDS = {
 INFINITE_LOOP = -2
 PREVIEW_LOOP = 3
 
-# NO_SOUND = "none"
+NO_SOUND = "None"
 
 CHOICES = {
     "warning_bfr_end": list(WARNING_OPTIONS.values()),

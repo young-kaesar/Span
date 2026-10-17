@@ -34,7 +34,5 @@ class Preferences(QObject):
             raise KeyError(key)
         if key in PATTERNS and not PATTERNS[key].fullmatch(value):
             raise ValueError(f"{value!r} is not a valid value for {key}")
-        if value == self.get(key):
-            return
         self.settings.setValue(key, value)
         self.changed_signal.emit(key, value)
