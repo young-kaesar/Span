@@ -27,7 +27,7 @@ class AlarmPlayer(QObject):
 
     
     def play_once(self) -> None:
-        self._play(loop=None)
+        self._play(loop=1)
 
 
     def stop_playing(self) -> None:
@@ -38,6 +38,5 @@ class AlarmPlayer(QObject):
         self.effect.stop()
         if self.effect.isMuted():
             return
-        if loop:
-            self.effect.setLoopCount(loop)
+        self.effect.setLoopCount(loop)
         self.effect.play()

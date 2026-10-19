@@ -6,14 +6,16 @@ from pathlib import Path
 from . import helpers
 from .preferences import Preferences
 from .notifier import send_notification
-from .audio import AlarmPlayer
+from .alarm_audio import AlarmPlayer
+from .background_audio import BackgroundPlayer
 from .single_instance import SingleInstanceMessenger
 from .config import (
     PRESET_TIME_TYPING_REGEX, TEMP_LOCK_DIR, WARNING_OPTIONS, INSTANCE_SOCKET_NAME,
-    ALARM_SOUNDS, NO_SOUND
+    ALARM_SOUNDS, NO_SOUND, BACKGROUND_SOUNDS
     )
 
 from PyQt6_SwitchControl import SwitchControl
+from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtGui import QIcon, QRegularExpressionValidator, QPixmap
 from PyQt6.QtCore import (
     QRegularExpression, QTime, QTimer, pyqtSignal, QSettings, QStandardPaths,
@@ -45,9 +47,16 @@ class Base(QWidget):
         self.title_bar = TitleBar()
         
         self.preferences_page = PreferencesPage(self.prefs)
+
         self.alarm_sound_dialog = ChooseAlarmSoundDialog(self.preferences_page, self.prefs)
         self.preferences_page.change_alarm_btn.clicked.connect(self.alarm_sound_dialog.exec)
-    
+
+        self.background_sound_dialog = ChooseBackgroundSoundDialog(self.preferences_page, self.prefs)
+        self.preferences_page.background_noise_btn.clicked.connect(self.background_sound_dialog.exec)
+
+        self.reset_preferences_dialog = ResetToDefaultConfirmationDialog(self.preferences_page, self.prefs)
+        self.preferences_page.reset_prefs_btn.clicked.connect(self.reset_preferences_dialog.exec)
+        
         self.timer_page = TimerPage(self.prefs, self.tray_icon)
         self.alarm_page = AlarmPage()
         self.stack = QStackedWidget(self)
@@ -128,18 +137,26 @@ class Base(QWidget):
     def apply_preference(self, key: str, value) -> None:
         if key == "close_to_tray":
             self.update_tray()
+
         elif key == "show_presets":
             self.update_presets_times(switch_toggle=value)
         elif key.startswith("preset_"):
             #* Every time a label or time is saved, the respective button that is displayed
             #* on the timer page is updated instantaneously with the new value
             self.preferences_page.refresh_preset_buttons()
+
         elif key == "warning_bfr_end":
             self.timer_page.update_warning_bfr_end()
+
         elif key == "alarm_sound":
             self.preferences_page.refresh_change_alarm_btn()
+            self.timer_page.update_alarm_sound()
 
-
+        elif key == "background_noise":
+            self.preferences_page.refresh_background_noise_btn()
+            self.timer_page.updated_background_noise_sound()
+        elif key == "play_only_when_timer_on":
+            self.timer_page.background_noise_constantly_decision(only_with_timer=value)
 
 
     #* This event comes from by the custom title bar's window().close() event
@@ -149,6 +166,7 @@ class Base(QWidget):
             event.ignore()
             self.hide()
             return
+        self.timer_page.background_noise.player.stop()
         super().closeEvent(event)
 
     #> ――――――――――――――― SYSTEM TRAY ―――――――――――――――
@@ -246,28 +264,30 @@ class Base(QWidget):
     #> ――――――――――――――― ALARM PAGE SIGNAL CONNECTIONS ―――――――――――――――
 
     def show_alarm_page(self) -> None:
-        if self.tray_icon.isVisible() and self.isHidden():
-            self.reveal()
+        self.reveal()
+
+        self.timer_page.alarm_sound.play_infinite_loop()
 
         #* Alarm page shouldn't have a title bar. Its two buttons is what decides things
         self.title_bar.hide()
 
-        #TODO starting the infinite loop alarm sound goes here
-
         #* This clock that is initialized is the one to display the current time
         self.alarm_page.start_current_time_clock()
         self.stack.setCurrentWidget(self.alarm_page)
+        
 
 
     def stop_timer_alarm(self) -> None:
-        #TODO stopping the alarm sound goes here
+        self.timer_page.alarm_sound.stop_playing()
+        self.timer_page.background_noise_constantly_decision(only_with_timer=self.prefs.get("play_only_when_timer_on"))
         self.alarm_page.stop_current_time_clock()
         self.title_bar.show()
         self.stack.setCurrentWidget(self.timer_page)
 
         
     def repeat_timer(self) -> None:
-        #TODO stopping the alarm sound goes here
+        self.timer_page.alarm_sound.stop_playing()
+        self.timer_page.background_noise_constantly_decision(only_with_timer=self.prefs.get("play_only_when_timer_on"))
         self.alarm_page.stop_current_time_clock()
         self.title_bar.show()
         self.stack.setCurrentWidget(self.timer_page)
@@ -297,7 +317,8 @@ class TitleBar(QWidget):
 
         self.preferences_btn.clicked.connect(self.preferences_btn_signal)
         self.minimize_btn.clicked.connect(lambda: self.window().showMinimized())
-        self.close_btn.clicked.connect(lambda: self.window().close()) #* Base's closeEvent decides how this acts
+        #* Base's closeEvent overriding func decides how this acts in relation to tray
+        self.close_btn.clicked.connect(lambda: self.window().close()) 
 
 
     def mousePressEvent(self, event) -> None:
@@ -327,6 +348,7 @@ class PreferencesPage(QWidget):
         self.preferences_title_bar = PreferencesPageTitleBar()
 
         self.tooltip_icon = QLabel(self)
+        self.tooltip_icon2 = QLabel(self)
 
         self.close_to_tray_switch = self.make_switch(key="close_to_tray")
         
@@ -340,6 +362,13 @@ class PreferencesPage(QWidget):
 
         self.change_alarm_btn = QPushButton(self)
         self.refresh_change_alarm_btn()
+
+        self.background_noise_btn = QPushButton(self)
+        self.refresh_background_noise_btn()
+
+        self.play_only_when_timer_on = self.make_switch(key="play_only_when_timer_on")
+
+        self.reset_prefs_btn = QPushButton(self)
 
         self.preferences_title_bar.back_signal.connect(self.go_back_signal)
 
@@ -357,6 +386,11 @@ class PreferencesPage(QWidget):
         scaled_tooltip= icon_pixmap.scaledToWidth(20, Qt.TransformationMode.SmoothTransformation)
         self.tooltip_icon.setPixmap(scaled_tooltip)
         self.tooltip_icon.setToolTip("test 123")
+
+        icon_pixmap2 = QPixmap(ICON_PATH)
+        scaled_tooltip2= icon_pixmap2.scaledToWidth(20, Qt.TransformationMode.SmoothTransformation)
+        self.tooltip_icon2.setPixmap(scaled_tooltip2)
+        self.tooltip_icon2.setToolTip("test 456")
         
         body_layout = QVBoxLayout()
         body_layout.setContentsMargins(24, 12, 24, 12)
@@ -367,6 +401,11 @@ class PreferencesPage(QWidget):
         body_layout.addLayout(self.row(f"", None, self.preset_time_labels[1], self.preset_time_labels[2], self.preset_time_labels[3]))
         body_layout.addLayout(self.row("Warning before end", self.tooltip_icon, self.warning_bfr_end))
         body_layout.addLayout(self.row("Alarm sound", None, self.change_alarm_btn))
+        body_layout.addLayout(self.row("Background Noise", None, self.background_noise_btn))
+        body_layout.addLayout(self.row("Only play background noise as the timer is active", self.tooltip_icon2, self.play_only_when_timer_on))
+
+        self.reset_prefs_btn.setText("Reset to Default")
+        body_layout.addLayout(self.row(f"", None, self.reset_prefs_btn))
 
         preferences_page_layout.addLayout(body_layout)
 
@@ -477,6 +516,13 @@ class PreferencesPage(QWidget):
         self.change_alarm_btn.setText(sound_name)
 
 
+    def refresh_background_noise_btn(self):
+        sound_key = self.prefs.get(key="background_noise")
+        sound_name = BACKGROUND_SOUNDS[sound_key].stem if sound_key != NO_SOUND else NO_SOUND
+        self.background_noise_btn.setText(sound_name)
+
+
+
 class ChooseAlarmSoundDialog(QDialog):
     def __init__(self, parent: PreferencesPage, prefs: Preferences):
         super().__init__(parent)
@@ -507,39 +553,32 @@ class ChooseAlarmSoundDialog(QDialog):
 
         btn_group_layout = QVBoxLayout()
 
-        #! temp btn name
-        button1 = self.make_radio_btn(key="sample1")
+        button1 = self.make_radio_btn(key="alarm1")
         self.btn_group.addButton(button1)
         btn_group_layout.addWidget(button1)
 
-        #! temp btn name
-        button2 = self.make_radio_btn(key="sample2")
+        button2 = self.make_radio_btn(key="alarm2")
         self.btn_group.addButton(button2)
         btn_group_layout.addWidget(button2)
 
-        #! temp btn name
-        button3 = self.make_radio_btn(key="sample3")
+        button3 = self.make_radio_btn(key="alarm3")
         self.btn_group.addButton(button3)
         btn_group_layout.addWidget(button3)
 
-        #! temp btn name
-        button4 = self.make_radio_btn(key="sample4")
+        button4 = self.make_radio_btn(key="alarm4")
         self.btn_group.addButton(button4)
         btn_group_layout.addWidget(button4)
 
-        #! temp btn name
-        button5 = self.make_radio_btn(key="sample5")
+        button5 = self.make_radio_btn(key="alarm5")
         self.btn_group.addButton(button5)
         btn_group_layout.addWidget(button5)
 
-        #! temp btn name
         button6 = self.make_radio_btn(key=NO_SOUND)
         self.btn_group.addButton(button6)
         btn_group_layout.addWidget(button6)
 
         alarm_dialog_layout.addLayout(btn_group_layout)
 
-        #* .close is built-in. it calls closeEvent
         self.custom_title_bar.close_dialog_signal.connect(self.close_dialog)
 
 
@@ -566,7 +605,94 @@ class ChooseAlarmSoundDialog(QDialog):
 
     def close_dialog(self):
         self.alarm_player.stop_playing()
+        #* .close is built-in. it calls closeEvent
         self.close()
+
+
+
+
+class ChooseBackgroundSoundDialog(QDialog):
+    def __init__(self, parent: PreferencesPage, prefs: Preferences):
+        super().__init__(parent)
+        self.prefs = prefs
+        self.custom_title_bar = DialogTitleBar()
+
+        self.background_player = BackgroundPlayer(sound_key="")
+
+        self.btn_group = QButtonGroup(self)
+        self.radio_buttons: dict[str, QRadioButton] = {}
+
+        self.initUI()
+
+    def initUI(self):
+        background_dialog_layout = QVBoxLayout()
+        self.setLayout(background_dialog_layout)
+        background_dialog_layout.setContentsMargins(0, 0, 0, 0)
+        background_dialog_layout.setSpacing(0)
+        background_dialog_layout.addWidget(self.custom_title_bar)
+
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+
+        self.setObjectName("dialog")
+        self.setStyleSheet("#dialog { background-color: #151521; }") #! TEMP COLOR
+
+        self.setFixedSize(385, 425) #! temp values
+
+        btn_group_layout = QVBoxLayout()
+
+        button1 = self.make_radio_btn(key=NO_SOUND)
+        self.btn_group.addButton(button1)
+        btn_group_layout.addWidget(button1)
+
+        button2 = self.make_radio_btn(key="background1")
+        self.btn_group.addButton(button2)
+        btn_group_layout.addWidget(button2)
+
+        button3 = self.make_radio_btn(key="background2")
+        self.btn_group.addButton(button3)
+        btn_group_layout.addWidget(button3)
+
+        button4 = self.make_radio_btn(key="background3")
+        self.btn_group.addButton(button4)
+        btn_group_layout.addWidget(button4)
+
+        button5 = self.make_radio_btn(key="background4")
+        self.btn_group.addButton(button5)
+        btn_group_layout.addWidget(button5)
+
+        background_dialog_layout.addLayout(btn_group_layout)
+
+        self.custom_title_bar.close_dialog_signal.connect(self.close_dialog)
+
+
+    def make_radio_btn(self, key: str):
+        background_sound_name = BACKGROUND_SOUNDS[key].stem if key != NO_SOUND else NO_SOUND
+        btn = QRadioButton(background_sound_name)
+        btn.clicked.connect(lambda: self.save_choice_and_play_preview(sound_key=key))
+        self.radio_buttons[key] = btn
+        return btn
+
+
+    def showEvent(self, event) -> None:
+        saved_button: QRadioButton = self.radio_buttons.get(self.prefs.get(key="background_noise"))
+        if saved_button:
+            saved_button.setChecked(True)
+        super().showEvent(event)
+
+
+    def save_choice_and_play_preview(self, sound_key: str) -> None:
+        self.background_player.set_sound(key=sound_key)
+        self.background_player.play_preview()
+        self.prefs.set(key="background_noise", value=sound_key)
+
+
+    def close_dialog(self):
+        #* Even if "play only when timer is on" is False, the sound that comes from the preview should stop
+        #* so that the constant one starts
+        self.background_player.player.stop()
+        self.close()
+
 
 
 class DialogTitleBar(QWidget):
@@ -606,6 +732,53 @@ class PreferencesPageTitleBar(QWidget):
                 self.window().windowHandle().startSystemMove()
             super().mousePressEvent(event)
 
+
+
+class ResetToDefaultConfirmationDialog(QDialog):
+    def __init__(self, parent: PreferencesPage, prefs: Preferences):
+        super().__init__(parent)
+        self.prefs = prefs
+        self.custom_title_bar = DialogTitleBar()
+
+        self.lbl = QLabel("Are you sure you want to reset all current saved preferences?", self)
+        self.yes_btn = QPushButton("Yes", self)
+        self.no_btn = QPushButton("Cancel", self)
+
+        self.initUI()
+
+
+    def initUI(self):
+        main_layout = QVBoxLayout()
+        self.setLayout(main_layout)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
+        main_layout.addWidget(self.custom_title_bar)
+
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+
+        self.setObjectName("dialog")
+        self.setStyleSheet("#dialog { background-color: #151521; }") #! TEMP COLOR
+
+        self.setFixedSize(320, 260) #! temp values
+
+        main_layout.addWidget(self.lbl)
+
+        btns_layout = QHBoxLayout()
+        btns_layout.addWidget(self.no_btn)
+        btns_layout.addWidget(self.yes_btn)
+
+        main_layout.addLayout(btns_layout)
+
+        self.custom_title_bar.close_dialog_signal.connect(self.close)
+        self.no_btn.clicked.connect(self.close)
+        self.yes_btn.clicked.connect(self.reset_all)
+
+
+    def reset_all(self):
+        self.prefs.reset_all_preferences()
+        self.close()
+
 #> ―――――――――――――――――――――――――――――― TIMER PAGE ――――――――――――――――――――――――――――――
 
 class TimerPage(QWidget):
@@ -616,6 +789,11 @@ class TimerPage(QWidget):
         self.prefs = prefs
         self.warning_bfr_end = self.prefs.get(key="warning_bfr_end")
         self.notif_sound = AlarmPlayer(sound_key="warning_bfr_end_notif")
+        print(self.notif_sound.effect.volume())
+        self.notif_timer = QTimer(self)
+        self.alarm_sound = AlarmPlayer(sound_key=self.prefs.get("alarm_sound"))
+        self.background_noise = BackgroundPlayer(sound_key=self.prefs.get("background_noise"))
+        self.background_noise_constantly_decision(only_with_timer=self.prefs.get(key="play_only_when_timer_on"))
 
         self.tray_icon = tray_icon
 
@@ -709,10 +887,25 @@ class TimerPage(QWidget):
             ]
         )
 
-        self.update_warning_bfr_end()
-
         #TODO STYLE: If user clicks on start button without an input, a red highlight displays on the digits fields
 
+
+    def background_noise_constantly_decision(self, only_with_timer: bool) -> None:
+        if not only_with_timer:
+            if self.background_noise.player.playbackState() in (QMediaPlayer.PlaybackState.StoppedState, QMediaPlayer.PlaybackState.PausedState):
+                self.background_noise.player.play()
+        else:
+            if self.background_noise.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState \
+            and not self.timer.isActive():
+                self.background_noise.player.stop()
+
+                
+    def updated_background_noise_sound(self):
+        self.background_noise.set_sound(key=self.prefs.get(key="background_noise"))
+
+
+    def update_alarm_sound(self):
+        self.alarm_sound.set_sound(key=self.prefs.get(key="alarm_sound"))
 
     #* For QSystemTrayIcon.showMessage()
     def message_sys_notif(self):
@@ -746,6 +939,8 @@ class TimerPage(QWidget):
     def start_timer(self): 
         if self.timer.isActive():
             self.pause_timer()
+            if self.prefs.get(key="play_only_when_timer_on") is True:
+                self.background_noise.player.pause()
             return
 
         #* .isValid() will return False when the time obj (QTime) is null/empty
@@ -762,6 +957,7 @@ class TimerPage(QWidget):
             self.last_time = tm 
         
         self.timer.start(self.resume_ms)
+        self.background_noise.player.play()
         helpers.make_fields_read_only(fields=self.digits_fields, read_only=True)
         self.start_and_pause_btn.setText("||") #! TEMP, should set to a pause icon
         self.cancel_btn.setEnabled(True)
@@ -794,17 +990,23 @@ class TimerPage(QWidget):
             
         if self.time == QTime(0, 0, 0):
             self.clear_timer()
-            self.alarm_signal.emit() #* Changes to the alarm page
-            print("ENDED") #! TEMP
+            self.background_noise.player.pause()
+            self.alarm_signal.emit() #* Changes to the alarm page and plays the alarm
             return
 
 
     def play_warning_notif(self):
+        self.notif_timer.setInterval(1000)
+        self.notif_timer.start()
+        self.background_noise.output.setVolume(0.1)
+        
         title, text, icon, timeout, = self.message_sys_notif()
+        self.notif_timer.singleShot(timeout, lambda: self.background_noise.output.setVolume(1.0)) #! Should set the volume of the slider
 
         sent = send_notification(title, text, icon=ICON_PATH, timeout_ms=timeout)
         if not sent and self.tray_icon.isVisible():
             self.tray_icon.showMessage(title, text, icon, timeout)
+        self.notif_timer.stop()
         self.notif_sound.play_once()
 
 
@@ -822,6 +1024,8 @@ class AlarmPage(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.invisible_title_bar = InvisibleTitleBar()
+
         #* This timer is to connect to set_current_time, for a live clock of the current time
         self.alarm_page_timer = QTimer(self)
         self.alarm_page_timer.setInterval(1000)
@@ -838,6 +1042,8 @@ class AlarmPage(QWidget):
     def initUI(self):
         alarm_page_main_layout = QVBoxLayout()
         self.setLayout(alarm_page_main_layout)
+
+        alarm_page_main_layout.addWidget(self.invisible_title_bar)
         
         self.current_time_txt.setText("Time now")
         current_time_layout = QVBoxLayout()
@@ -879,6 +1085,23 @@ class AlarmPage(QWidget):
         
     def set_current_time(self) -> None:
         self.current_time_value.setText(datetime.now().strftime("%H:%M"))
+
+
+#* To be able to move the AlarmPage window around
+class InvisibleTitleBar(QWidget):
+    def __init__(self):
+        super().__init__()
+
+        layout = QHBoxLayout()
+        self.setLayout(layout)
+        layout.setContentsMargins(8, 6, 8, 6)
+
+    
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.window().windowHandle().startSystemMove()
+        super().mousePressEvent(event)
+
 
 #> ―――――――――――――――――――――――――――――― ―――――――――――――――――――――――――――――― ――――――――――――――――――――――――――――――
 
