@@ -65,9 +65,8 @@ NO_SOUND = "None"
 
 BACKGROUND_SOUNDS = {
     "background1": BACKGROUND_DIR / "brown-noise.wav",
-    "background2": BACKGROUND_DIR / "deep-space.wav",
-    "background3": BACKGROUND_DIR / "howling-wind.wav",
-    "background4": BACKGROUND_DIR / "rain.wav",
+    "background2": BACKGROUND_DIR / "howling-wind.wav",
+    "background3": BACKGROUND_DIR / "rain.wav",
 }
 
 

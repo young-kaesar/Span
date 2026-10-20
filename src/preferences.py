@@ -5,6 +5,7 @@ from .config import DEFAULT_PREFERENCES, CHOICES, PATTERNS
 class Preferences(QObject):
     #* Key and value
     changed_signal = pyqtSignal(str, object)
+    reset_signal = pyqtSignal()
 
     def __init__(self, settings: QSettings):
         super().__init__()
@@ -43,3 +44,4 @@ class Preferences(QObject):
     def reset_all_preferences(self):
         for key, value in DEFAULT_PREFERENCES.items():
             self.set(key=key, value=value)
+        self.reset_signal.emit()

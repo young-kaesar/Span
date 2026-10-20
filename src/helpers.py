@@ -15,6 +15,17 @@ if TYPE_CHECKING:
         QLabel,
     )
 
+
+def sound_label(key: str, sounds: dict, no_sound: str, default_key: str | None = None) -> str:
+    label = sounds[key].stem.title().replace("-", " ") if key != no_sound else no_sound
+    return f"{label} (Default)" if key == default_key else label
+
+
+
+
+
+
+
 #! MIGHT BE USELESS NOW
 def add_widget_to_layout(
     layout: QVBoxLayout | QHBoxLayout,

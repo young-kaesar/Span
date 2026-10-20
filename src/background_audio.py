@@ -2,6 +2,9 @@ from PyQt6.QtCore import QObject, QUrl, QTimer, QPropertyAnimation, QEasingCurve
 from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
 from .config import BACKGROUND_SOUNDS
 
+PREVIEW_FADE_MS = 4000
+PREVIEW_FADE_OUT_AT_MS = 11000
+PREVIEW_STOP_AT_MS = 15000
 
 class BackgroundPlayer(QObject):
     def __init__(self, sound_key: str):
@@ -12,47 +15,57 @@ class BackgroundPlayer(QObject):
         self.player.setAudioOutput(self.output)
         self.player.setLoops(QMediaPlayer.Loops.Infinite)
 
+        self.fade_effect_start = QPropertyAnimation(self.output, b"volume", self)
+        self.fade_effect_end = QPropertyAnimation(self.output, b"volume", self)
+        self.set_fading_effects()        
+
+        self.preview_fade_out_timer = QTimer(self)
+        self.preview_fade_out_timer.setSingleShot(True)
+        self.preview_fade_out_timer.timeout.connect(self.fade_effect_end.start)
+
+        self.preview_stop_timer = QTimer(self)
+        self.preview_stop_timer.setSingleShot(True)
+        self.preview_stop_timer.timeout.connect(self.stop_preview)
+
         self.set_sound(sound_key)
-
-        self.fade_effect_start = QPropertyAnimation(self.output, b"volume")
-        self.fade_effect_end = QPropertyAnimation(self.output, b"volume")
-        
-
-        self.timer = QTimer(self)
-        self.timer.setInterval(1000)
-
 
 
     def set_sound(self, key: str) -> None:
         path = BACKGROUND_SOUNDS.get(key)
-        self.player.stop()
+        self.stop_preview()
         self.output.setMuted(path is None)
         if path is not None:
             self.player.setSource(QUrl.fromLocalFile(str(path)))
 
 
     def play_preview(self) -> None:
-        self.player.stop()
+        self.stop_preview()
+        if self.output.isMuted():
+            return
+        
         self.output.setVolume(0.0)
-
-        self.timer.start()
         self.player.play()
         self.fade_effect_start.start()
 
-        self.timer.singleShot(11000, self.fade_effect_end.start)
-        self.timer.singleShot(15000, self.player.stop)
-        self.timer.stop()
-
-        self.output.setVolume(1.0)
+        self.preview_fade_out_timer.start(PREVIEW_FADE_OUT_AT_MS)
+        self.preview_stop_timer.start(PREVIEW_STOP_AT_MS)
 
 
-    def set_fading_effects(self):
+    def stop_preview(self) -> None:
+        self.preview_fade_out_timer.stop()
+        self.preview_stop_timer.stop()
+        self.fade_effect_start.stop()
+        self.fade_effect_end.stop()
+        self.player.stop()
+
+
+    def set_fading_effects(self) -> None:
         self.fade_effect_start.setEasingCurve(QEasingCurve.Type.Linear)
-        self.fade_effect_start.setDuration(4000)
+        self.fade_effect_start.setDuration(PREVIEW_FADE_MS)
         self.fade_effect_start.setStartValue(0.0)
         self.fade_effect_start.setEndValue(1.0)
 
         self.fade_effect_end.setEasingCurve(QEasingCurve.Type.Linear)
-        self.fade_effect_end.setDuration(4000)
+        self.fade_effect_end.setDuration(PREVIEW_FADE_MS)
         self.fade_effect_end.setStartValue(1.0)
         self.fade_effect_end.setEndValue(0.1)
