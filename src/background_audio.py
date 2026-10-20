@@ -7,8 +7,9 @@ PREVIEW_FADE_OUT_AT_MS = 11000
 PREVIEW_STOP_AT_MS = 15000
 
 class BackgroundPlayer(QObject):
-    def __init__(self, sound_key: str):
+    def __init__(self, sound_key: str, prefs):
         super().__init__()
+        self.prefs = prefs
         self.player = QMediaPlayer(self)
         self.output = QAudioOutput(self)
 
@@ -36,6 +37,7 @@ class BackgroundPlayer(QObject):
         self.output.setMuted(path is None)
         if path is not None:
             self.player.setSource(QUrl.fromLocalFile(str(path)))
+            self.output.setVolume(self.prefs.get(key="user_volume") / 100)
 
 
     def play_preview(self) -> None:
@@ -63,9 +65,9 @@ class BackgroundPlayer(QObject):
         self.fade_effect_start.setEasingCurve(QEasingCurve.Type.Linear)
         self.fade_effect_start.setDuration(PREVIEW_FADE_MS)
         self.fade_effect_start.setStartValue(0.0)
-        self.fade_effect_start.setEndValue(1.0)
+        self.fade_effect_start.setEndValue(self.prefs.get(key="user_volume") / 100)
 
         self.fade_effect_end.setEasingCurve(QEasingCurve.Type.Linear)
         self.fade_effect_end.setDuration(PREVIEW_FADE_MS)
-        self.fade_effect_end.setStartValue(1.0)
+        self.fade_effect_end.setStartValue(self.prefs.get(key="user_volume") / 100)
         self.fade_effect_end.setEndValue(0.1)

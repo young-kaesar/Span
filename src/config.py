@@ -28,6 +28,7 @@ DEFAULT_PREFERENCES = {
 
     "background_noise": "None",
     "play_only_when_timer_on": True,
+    "user_volume": 50,
 }
 
 PRESET_TIME_PATTERN = re.compile(r"(?!00:00:00)([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]")

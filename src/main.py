@@ -24,7 +24,7 @@ from PyQt6.QtCore import (
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushButton,
     QLabel, QComboBox, QStackedWidget, QSystemTrayIcon,
-    QMenu, QRadioButton, QButtonGroup, QDialog
+    QMenu, QRadioButton, QButtonGroup, QDialog, QSlider
     )
 
 
@@ -56,6 +56,8 @@ class Base(QWidget):
 
         self.reset_preferences_dialog = ResetToDefaultConfirmationDialog(self.preferences_page, self.prefs)
         self.preferences_page.reset_prefs_btn.clicked.connect(self.reset_preferences_dialog.exec)
+
+        self.preferences_page.reset_vol_slider_signal.connect(self.reset_slider_visual)
         
         self.timer_page = TimerPage(self.prefs, self.tray_icon)
         self.alarm_page = AlarmPage()
@@ -157,6 +159,9 @@ class Base(QWidget):
             self.timer_page.updated_background_noise_sound()
         elif key == "play_only_when_timer_on":
             self.timer_page.background_noise_constantly_decision(only_with_timer=value)
+        elif key == "user_volume":
+            self.change_background_noise_vol()
+
 
 
     #* This event comes from by the custom title bar's window().close() event
@@ -168,6 +173,19 @@ class Base(QWidget):
             return
         self.timer_page.background_noise.player.stop()
         super().closeEvent(event)
+
+
+    def change_background_noise_vol(self):
+        value = self.prefs.get(key="user_volume")
+        float_value =  value / 100
+
+        self.background_sound_dialog.background_player.output.setVolume(float_value)
+        self.timer_page.background_noise.output.setVolume(float_value)
+
+
+    def reset_slider_visual(self):
+        self.background_sound_dialog.volume_slider.setValue(self.prefs.get(key="user_volume"))
+
 
     #> ――――――――――――――― SYSTEM TRAY ―――――――――――――――
     
@@ -341,6 +359,7 @@ class PresetTimeValidator(QRegularExpressionValidator):
 class PreferencesPage(QWidget):
     go_back_signal = pyqtSignal()
     pref_btn_signal = pyqtSignal(str)
+    reset_vol_slider_signal = pyqtSignal()
 
     def __init__(self, prefs: Preferences):
         super().__init__()
@@ -530,6 +549,8 @@ class PreferencesPage(QWidget):
         self.refresh_preset_buttons()
         self.refresh_change_alarm_btn()
         self.refresh_background_noise_btn()
+        self.reset_vol_slider_signal.emit()
+        
 
 
     def refresh_change_alarm_btn(self):
@@ -638,10 +659,16 @@ class ChooseBackgroundSoundDialog(QDialog):
         self.prefs = prefs
         self.custom_title_bar = DialogTitleBar()
 
-        self.background_player = BackgroundPlayer(sound_key="")
+        self.background_player = BackgroundPlayer(sound_key="", prefs=prefs)
 
         self.btn_group = QButtonGroup(self)
         self.radio_buttons: dict[str, QRadioButton] = {}
+
+        self.volume_icon = QLabel(self)
+        self.volume_slider = QSlider(Qt.Orientation.Horizontal, self)
+        self.volume_slider.setMinimum(0)
+        self.volume_slider.setMaximum(100)
+        self.volume_slider.setValue(self.prefs.get(key="user_volume"))
 
         self.initUI()
 
@@ -680,7 +707,19 @@ class ChooseBackgroundSoundDialog(QDialog):
 
         background_dialog_layout.addLayout(btn_group_layout)
 
+        slider_layout = QHBoxLayout()
+
+        volume_icon_pixmap = QPixmap(ICON_PATH)
+        scaled_icon= volume_icon_pixmap.scaledToWidth(20, Qt.TransformationMode.SmoothTransformation)
+        self.volume_icon.setPixmap(scaled_icon)
+        slider_layout.addWidget(self.volume_icon)
+
+        slider_layout.addWidget(self.volume_slider)
+        background_dialog_layout.addLayout(slider_layout)
+
         self.custom_title_bar.close_dialog_signal.connect(self.close_dialog)
+        self.volume_slider.valueChanged.connect(lambda value: self.prefs.set(key="user_volume", value=value))
+
         self.finished.connect(lambda _result: self.background_player.stop_preview())
 
 
@@ -808,7 +847,7 @@ class TimerPage(QWidget):
         self.warning_bfr_end = self.prefs.get(key="warning_bfr_end")
         self.notif_sound = AlarmPlayer(sound_key="warning_bfr_end_notif")
         self.alarm_sound = AlarmPlayer(sound_key=self.prefs.get("alarm_sound"))
-        self.background_noise = BackgroundPlayer(sound_key=self.prefs.get("background_noise"))
+        self.background_noise = BackgroundPlayer(sound_key=self.prefs.get("background_noise"), prefs=prefs)
         self.background_noise_constantly_decision(only_with_timer=self.prefs.get(key="play_only_when_timer_on"))
 
         self.tray_icon = tray_icon
@@ -1017,7 +1056,7 @@ class TimerPage(QWidget):
         self.background_noise.output.setVolume(0.1)
         
         title, text, icon, timeout, = self.message_sys_notif()
-        QTimer.singleShot(timeout, lambda: self.background_noise.output.setVolume(1.0)) #! Should set the volume of the slider
+        QTimer.singleShot(timeout, lambda: self.background_noise.output.setVolume(self.prefs.get(key="user_volume") / 100)) 
 
         sent = send_notification(title, text, icon=ICON_PATH, timeout_ms=timeout)
         if not sent and self.tray_icon.isVisible():
