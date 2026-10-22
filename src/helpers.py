@@ -5,7 +5,6 @@ from PyQt6.QtCore import QTime
 
 if TYPE_CHECKING:
     from PyQt6.QtWidgets import(
-
         QVBoxLayout,
         QHBoxLayout,
         QPushButton,
@@ -61,6 +60,12 @@ def make_fields_read_only(fields: list[QLineEdit], read_only=True) -> None:
 def add_items_to_combo_box(config_const: dict, combo_box: QComboBox) -> None:
     for label, path in config_const.items():
         combo_box.addItem(label, str(path))
+
+
+# ~~~STYLE~~~ 
+def refresh_style(widget) -> None:
+    widget.style().unpolish(widget)
+    widget.style().polish(widget)
 
 
 #* This helper function is to fix non proper fields when saving preset times

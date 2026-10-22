@@ -6,6 +6,8 @@ PREVIEW_FADE_MS = 4000
 PREVIEW_FADE_OUT_AT_MS = 11000
 PREVIEW_STOP_AT_MS = 15000
 
+DUCK_FACTOR = 0.2
+
 class BackgroundPlayer(QObject):
     def __init__(self, sound_key: str, prefs):
         super().__init__()
@@ -37,14 +39,34 @@ class BackgroundPlayer(QObject):
         self.output.setMuted(path is None)
         if path is not None:
             self.player.setSource(QUrl.fromLocalFile(str(path)))
-            self.output.setVolume(self.prefs.get(key="user_volume") / 100)
+            self.output.setVolume(self.user_volume())
+
+
+    def user_volume(self) -> float:
+        return self.prefs.get(key="user_volume") / 100
+
+
+    def apply_user_volume(self) -> None:
+        self.fade_effect_start.stop()
+        self.fade_effect_end.stop()
+        self.set_fading_effects()
+        self.output.setVolume(self.user_volume())
+
+
+    def duck(self) -> None:
+        self.output.setVolume(self.user_volume() * DUCK_FACTOR)
+
+
+    def restore_volume(self) -> None:
+        self.output.setVolume(self.user_volume())
 
 
     def play_preview(self) -> None:
         self.stop_preview()
         if self.output.isMuted():
             return
-        
+
+        self.set_fading_effects()
         self.output.setVolume(0.0)
         self.player.play()
         self.fade_effect_start.start()
@@ -65,9 +87,9 @@ class BackgroundPlayer(QObject):
         self.fade_effect_start.setEasingCurve(QEasingCurve.Type.Linear)
         self.fade_effect_start.setDuration(PREVIEW_FADE_MS)
         self.fade_effect_start.setStartValue(0.0)
-        self.fade_effect_start.setEndValue(self.prefs.get(key="user_volume") / 100)
+        self.fade_effect_start.setEndValue(self.user_volume())
 
         self.fade_effect_end.setEasingCurve(QEasingCurve.Type.Linear)
         self.fade_effect_end.setDuration(PREVIEW_FADE_MS)
-        self.fade_effect_end.setStartValue(self.prefs.get(key="user_volume") / 100)
-        self.fade_effect_end.setEndValue(0.1)
+        self.fade_effect_end.setStartValue(self.user_volume())
+        self.fade_effect_end.setEndValue(self.user_volume() * DUCK_FACTOR)

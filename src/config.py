@@ -10,6 +10,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 ALARMS_DIR = BASE_DIR / "static" / "audio" / "alarms"
 BACKGROUND_DIR = BASE_DIR / "static" / "audio" / "background"
+ICONS_PATH = BASE_DIR / "static" / "images" / "icons"
 
 DEFAULT_PREFERENCES = {
     "close_to_tray": False,
@@ -75,4 +76,22 @@ CHOICES = {
     "warning_bfr_end": list(WARNING_OPTIONS.values()),
     "alarm_sound": [NO_SOUND, *(key for key in ALARM_SOUNDS if key not in NOTIFICATION_SOUND_KEYS)],
     "background_noise": [NO_SOUND, *(key for key in BACKGROUND_SOUNDS)],
+}
+
+ICONS = {
+    "back_btn": ICONS_PATH / "back-btn.svg",
+    "cancel_btn": ICONS_PATH / "cancel-btn.svg",
+    "close_btn": ICONS_PATH / "close-btn.svg",
+    "colon": ICONS_PATH / "colon.svg",
+    "dots_btn": ICONS_PATH / "dots-btn.svg",
+    "down_arrow": ICONS_PATH / "down-arrow.svg",
+    "info": ICONS_PATH / "info.svg",
+    "minimize_btn": ICONS_PATH / "minimize-btn.svg",
+    "pause_btn": ICONS_PATH / "pause-btn.svg",
+    "restart_btn": ICONS_PATH / "restart-btn.svg",
+    "start_btn": ICONS_PATH / "start-btn.svg",
+    "stop_btn": ICONS_PATH / "stop-btn.svg",
+    "volume_off": ICONS_PATH / "volume-off.svg",
+    "volume_on": ICONS_PATH / "volume-on.svg",
+    "temp_icon": ICONS_PATH / "temp-icon.svg",
 }
