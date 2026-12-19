@@ -11,7 +11,7 @@ from tests.conftest import (
 
 
 def commit_time(base, n: int, text: str) -> None:
-    field = base.preferences_page.preset_time_fields[n]
+    field = base.preferences_dialog.preset_time_fields[n]
     field.setText(text)
     field.editingFinished.emit()
 
@@ -61,7 +61,7 @@ def test_normalize_time(text, expected):
     ]
 )
 def test_preset_time_validator(base, typed, state):
-    field = base.preferences_page.preset_time_fields[1]
+    field = base.preferences_dialog.preset_time_fields[1]
     assert field.validator().validate(typed, len(typed))[0] == state
 
 
@@ -79,16 +79,17 @@ def test_committing_a_preset_time(base, typed, saved):
     #* 1 = preset_time_01 which has a default time of 00:30:00
     commit_time(base, n=1, text=typed)
     assert base.prefs.get("preset_time_01") == saved
-    assert base.preferences_page.preset_time_fields[1].text() == saved
+    assert base.preferences_dialog.preset_time_fields[1].text() == saved
 
 
 def focus_preset_time_field(qtbot, base, n: int = 1):
     base.show()
     turn_preset_switch_on(base)
-    base.show_preferences_page()
-    base.activateWindow()
-    qtbot.waitUntil(base.isActiveWindow, timeout=1000)
-    field = base.preferences_page.preset_time_fields[n]
+    dialog = base.preferences_dialog
+    dialog.open()
+    dialog.activateWindow()
+    qtbot.waitUntil(dialog.isActiveWindow, timeout=1000)
+    field = base.preferences_dialog.preset_time_fields[n]
     field.setFocus()
     qtbot.waitUntil(field.hasFocus, timeout=1000)
     return field
@@ -130,7 +131,7 @@ def test_prefs_refuses_to_save_a_bad_time(base):
 
 def test_edited_preset_updates_its_button_and_what_it_sends(qtbot, base):
     commit_time(base, n=1, text="05:15:00")
-    label = base.preferences_page.preset_time_labels[1]
+    label = base.preferences_dialog.preset_time_labels[1]
     label.setText("Lock in")
     label.editingFinished.emit()
 
@@ -176,7 +177,7 @@ def test_a_corrupt_saved_preset_falls_back_to_the_default(qtbot, settings_path):
     base = make_base(qtbot, settings_path)
     for n in (1, 2, 3):
         default = DEFAULT_PREFERENCES[f"preset_time_0{n}"]
-        assert base.preferences_page.preset_time_fields[n].text() == default
+        assert base.preferences_dialog.preset_time_fields[n].text() == default
         assert base.timer_page.preset_buttons[n].text().startswith(default)
 
     #* If by clicking on the preset button and the timer works, then it got
@@ -192,5 +193,5 @@ def test_edited_preset_survive_a_restart(qtbot, settings_path):
 
     #* Opening again using the same settings
     second = make_base(qtbot, settings_path)
-    assert second.preferences_page.preset_time_fields[3].text() == "04:45:00"
+    assert second.preferences_dialog.preset_time_fields[3].text() == "04:45:00"
     assert second.timer_page.preset_buttons[3].text().startswith("04:45:00")

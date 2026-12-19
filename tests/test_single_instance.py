@@ -43,7 +43,7 @@ def test_a_socket_file_left_by_a_crash_does_not_block_listening(socket_name):
 
 def test_a_window_hidden_in_the_tray_comes_back_when_asked(with_tray, qtbot, base, messenger, socket_name):
     messenger.show_requested.connect(base.reveal)
-    base.preferences_page.close_to_tray_switch.setChecked(True)
+    base.preferences_dialog.close_to_tray_switch.setChecked(True)
     base.show()
     base.close()
     assert base.isHidden()

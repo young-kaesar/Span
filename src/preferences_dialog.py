@@ -1,7 +1,6 @@
 import helpers
 from preferences import Preferences
-from title_bars import PreferencesPageTitleBar
-from dialogs import ChooseAlarmSoundDialog, ChooseBackgroundSoundDialog, ResetToDefaultConfirmationDialog
+from dialogs import FramelessDialog, ChooseAlarmSoundDialog, ChooseBackgroundSoundDialog, ResetToDefaultConfirmationDialog
 from style import SWITCH_COLORS
 from config import (
     PRESET_TIME_TYPING_REGEX, WARNING_OPTIONS, ALARM_SOUNDS, BACKGROUND_SOUNDS, NO_SOUND,
@@ -24,14 +23,15 @@ class PresetTimeValidator(QRegularExpressionValidator):
         return helpers.normalize_time(text) or self.fallback()
 
 
-class PreferencesPage(QWidget):
-    go_back_signal = pyqtSignal()
+#* Same width the preferences had as a page, so rows keep their breathing room
+PREFERENCES_MIN_WIDTH = 520
+
+
+class PreferencesDialog(FramelessDialog):
     background_dialog_closed = pyqtSignal()
 
-    def __init__(self, prefs: Preferences):
-        super().__init__()
-        self.prefs = prefs
-        self.preferences_title_bar = PreferencesPageTitleBar()
+    def __init__(self, parent: QWidget, prefs: Preferences):
+        super().__init__(parent, prefs)
 
         self.switches: dict[str, SwitchControl] = {}
         self.combos: dict[str, QComboBox] = {}
@@ -62,18 +62,12 @@ class PreferencesPage(QWidget):
         self.reset_prefs_btn.clicked.connect(self.reset_preferences_dialog.exec)
         self.background_sound_dialog.finished.connect(lambda _result: self.background_dialog_closed.emit())
 
-        self.preferences_title_bar.back_signal.connect(self.go_back_signal)
         self.prefs.reset_signal.connect(self.refresh_controls)
 
         self.initUI()
 
 
     def initUI(self) -> None:
-        preferences_page_layout = QVBoxLayout(self)
-        preferences_page_layout.setContentsMargins(0, 0, 0, 0)
-        preferences_page_layout.setSpacing(0)
-        preferences_page_layout.addWidget(self.preferences_title_bar)
-
         body_layout = QVBoxLayout()
         body_layout.setContentsMargins(24, 16, 24, 24)
         body_layout.setSpacing(16)
@@ -86,6 +80,7 @@ class PreferencesPage(QWidget):
         body_layout.addLayout(self.row(
             "Only play background noise as the timer is active", self.make_info_icon("test 456"), self.play_only_when_timer_on
         ))
+        body_layout.addSpacing(16)
         body_layout.addStretch()
 
         reset_row = QHBoxLayout()
@@ -94,7 +89,8 @@ class PreferencesPage(QWidget):
         reset_row.addStretch()
         body_layout.addLayout(reset_row)
 
-        preferences_page_layout.addLayout(body_layout)
+        self.main_layout.addLayout(body_layout)
+        self.fit_to_content(min_width=PREFERENCES_MIN_WIDTH)
 
     #> ――――――――――――――― LAYOUT AND WIDGET FACTORIES ―――――――――――――――
 

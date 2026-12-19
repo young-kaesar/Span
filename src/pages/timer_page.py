@@ -18,6 +18,10 @@ from PyQt6.QtWidgets import (
 TICK_MS = 1000
 MIDNIGHT = QTime(0, 0, 0)
 PRESET_LABEL_MAX_CHARS = 20
+PRESET_BTN_SIZE = (128, 52)
+#* With the 40px title bar this makes the window's minimum a 392x392 square (presets off).
+#* The extra height over what the widgets need goes to the stretches, keeping the clock centered
+MIN_HEIGHT = 352
 
 
 class TimerPage(QWidget):
@@ -67,11 +71,12 @@ class TimerPage(QWidget):
         timer_page_layout = QVBoxLayout(self)
         timer_page_layout.setContentsMargins(24, 8, 24, 28)
         timer_page_layout.setSpacing(0)
+        self.setMinimumHeight(MIN_HEIGHT)
 
-        self.preset_buttons_container.setFixedHeight(88)
+        self.preset_buttons_container.setFixedHeight(PRESET_BTN_SIZE[1] + 24)
         preset_buttons_layout = QHBoxLayout(self.preset_buttons_container)
         preset_buttons_layout.setContentsMargins(0, 8, 0, 16)
-        preset_buttons_layout.setSpacing(12)
+        preset_buttons_layout.setSpacing(10)
         preset_buttons_layout.addStretch()
         for button in self.preset_buttons.values():
             preset_buttons_layout.addWidget(button)
@@ -146,7 +151,7 @@ class TimerPage(QWidget):
     def make_preset_button(self, n: int) -> QPushButton:
         button = QPushButton()
         button.setObjectName("btn-preset")
-        button.setFixedSize(150, 58)
+        button.setFixedSize(*PRESET_BTN_SIZE)
         button.clicked.connect(lambda _checked: self.start_from_preset(self.prefs.get(key=preset_time_key(n))))
         return button
 

@@ -136,6 +136,7 @@ QPushButton#btn-preset {
     border: 1px solid transparent;
     border-radius: 10px;
     color: #C9C9DB;
+    font-size: 12px;
 }
 
 QPushButton#btn-preset:hover {
@@ -305,7 +306,7 @@ QPushButton#btn-repeat, QPushButton#btn-stop {
     border: 1px solid #3A3A52;
     border-radius: 8px;
     color: #f0f6ff;
-    font-size: 38px;
+    font-size: 30px;
     font-weight: 300;
 }
 

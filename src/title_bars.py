@@ -62,18 +62,10 @@ class TitleBar(DraggableBar):
         self.close_btn.clicked.connect(lambda: self.window().close())
 
 
-class PreferencesPageTitleBar(DraggableBar):
-    back_signal = pyqtSignal()
-
-    def __init__(self):
-        super().__init__()
-        self.back_btn = make_title_btn("back_btn", "btn-title", icon_size=24)
-
-        layout = title_bar_layout(self)
-        layout.addWidget(self.back_btn)
-        layout.addStretch()
-
-        self.back_btn.clicked.connect(self.back_signal)
+    #* Without its buttons the bar is still there, as an empty strip to drag the window by
+    def set_buttons_visible(self, visible: bool) -> None:
+        for btn in (self.preferences_btn, self.minimize_btn, self.close_btn):
+            btn.setVisible(visible)
 
 
 class DialogTitleBar(QWidget):

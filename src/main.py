@@ -5,7 +5,8 @@ from preferences import Preferences
 from single_instance import SingleInstanceMessenger
 from style import STYLESHEET
 from title_bars import TitleBar
-from pages import TimerPage, PreferencesPage, AlarmPage
+from pages import TimerPage, AlarmPage
+from preferences_dialog import PreferencesDialog
 from config import TEMP_LOCK_DIR, INSTANCE_SOCKET_NAME, ICONS
 
 from PyQt6.QtGui import QIcon
@@ -13,14 +14,12 @@ from PyQt6.QtCore import QSettings, QStandardPaths, QCoreApplication, Qt, QLockF
 from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QStackedWidget, QSystemTrayIcon, QMenu
 
 
-#TODO 1. FIX 1 FAILED TEST
+#TODO FIX 1 FAILED TEST
 #TODO TIMER PAGE PRESET SHOULD BE INVISIBLE DURING AN CONSTRUCTED TIME (NOT NECESSARILY ACTIVE)
 #TODO FIX GAP AT THE TOP OF THE ALARM AND BACKGROUND DIALOG
 #TODO WHEN MINIMIZING TO TRAY, IT RESETS THE MINIMUM SIZE INSTEAD OF GETTING THE RESIZED ONE
 #TODO MAKE THE LOGO AND REPLACE THE TEMP ICON
 #TODO MAKE THE TOOLTIP ICON SLIGHTLY CLOSER TO THE LABEL ON PREF PAGE
-#TODO ORGANIZE THE CODE A BIT AND ADD SOME TESTS
-#TODO DECIDE ON THE NAME
 #TODO ADD THE ACTUAL BACKGROUND SOUNDS BESIDE BROWN NOISE AND FIX BAD LOOPS ON ALARMS
 #TODO PLACE COPYRIGHT MENTION AND MAKE AN ABOUT DIALOG FROM AN ICON BTN
 #TODO FIND OUT WHY ON MY LAPTOP THE ALARM SOUND IS LOW, BUT NOT BACKGROUND NOISE
@@ -59,7 +58,7 @@ class Base(QWidget):
         self.config_tray()
 
         self.title_bar = TitleBar()
-        self.preferences_page = PreferencesPage(self.prefs)
+        self.preferences_dialog = PreferencesDialog(self, self.prefs)
         self.timer_page = TimerPage(self.prefs, self.tray_icon)
         self.alarm_page = AlarmPage()
         self.stack = QStackedWidget(self)
@@ -81,18 +80,18 @@ class Base(QWidget):
         self.setWindowTitle("Span")
         self.setWindowIcon(QIcon(str(ICONS["logo"]))) #! Placeholder for logo
 
-        self.setMinimumSize(525, 505)
+        #* No hard-coded minimum size: the layout's own minimum is enforced, so the window can
+        #* shrink to exactly what the visible content needs and widens when the preset buttons show
 
         self.stack.addWidget(self.timer_page)
-        self.stack.addWidget(self.preferences_page)
         self.stack.addWidget(self.alarm_page)
 
         main_layout.addWidget(self.title_bar)
         main_layout.addWidget(self.stack)
 
-        self.title_bar.preferences_btn_signal.connect(self.show_preferences_page)
-        self.preferences_page.go_back_signal.connect(self.back_to_timer_page)
-        self.preferences_page.background_dialog_closed.connect(self.timer_page.play_background_noise_if_wanted)
+        #* open() is window modal but doesn't block like exec(), so the countdown keeps ticking
+        self.title_bar.preferences_btn_signal.connect(self.preferences_dialog.open)
+        self.preferences_dialog.background_dialog_closed.connect(self.timer_page.play_background_noise_if_wanted)
 
         #* When the time's up, the signal changes to the separate alarm page
         self.timer_page.alarm_signal.connect(self.show_alarm_page)
@@ -103,7 +102,7 @@ class Base(QWidget):
         self.prefs.changed_signal.connect(self.apply_preference)
 
         if not self.is_tray_available():
-            self.preferences_page.disable_tray_switch("No system tray available on this desktop")
+            self.preferences_dialog.disable_tray_switch("No system tray available on this desktop")
 
         QApplication.instance().aboutToQuit.connect(self.settings.sync)
 
@@ -163,11 +162,11 @@ class Base(QWidget):
             self.timer_page.update_warning_bfr_end()
 
         elif key == "alarm_sound":
-            self.preferences_page.refresh_change_alarm_btn()
+            self.preferences_dialog.refresh_change_alarm_btn()
             self.timer_page.update_alarm_sound()
 
         elif key == "background_noise":
-            self.preferences_page.refresh_background_noise_btn()
+            self.preferences_dialog.refresh_background_noise_btn()
             self.timer_page.updated_background_noise_sound()
         elif key == "play_only_when_timer_on":
             self.timer_page.background_noise_constantly_decision(only_with_timer=value)
@@ -176,7 +175,7 @@ class Base(QWidget):
 
     def update_presets(self, enabled: bool) -> None:
         self.timer_page.set_presets_visible(enabled)
-        self.preferences_page.set_presets_editable(enabled)
+        self.preferences_dialog.set_presets_editable(enabled)
 
 
     #* Triggered by the title bar's window().close(). Decides whether to actually quit or hide to tray
@@ -236,21 +235,16 @@ class Base(QWidget):
 
     #> ――――――――――――――― PAGE SWITCHING ―――――――――――――――
 
-    def show_preferences_page(self) -> None:
-        self.title_bar.hide()
-        self.stack.setCurrentWidget(self.preferences_page)
-
-
     def back_to_timer_page(self) -> None:
-        self.title_bar.show()
+        self.title_bar.set_buttons_visible(True)
         self.stack.setCurrentWidget(self.timer_page)
 
 
     def show_alarm_page(self) -> None:
         self.reveal()
         self.timer_page.ring_alarm()
-        #* The alarm page has no title bar. Its two buttons are what decide what happens next
-        self.title_bar.hide()
+        #* The alarm page has no title bar buttons. Its own two buttons decide what happens next
+        self.title_bar.set_buttons_visible(False)
         self.alarm_page.start_current_time_clock()
         self.stack.setCurrentWidget(self.alarm_page)
 

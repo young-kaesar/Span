@@ -15,7 +15,7 @@ def try_to_close(base) -> QCloseEvent:
 
 
 def turn_switch_on(base) -> None:
-    base.preferences_page.close_to_tray_switch.setChecked(True)
+    base.preferences_dialog.close_to_tray_switch.setChecked(True)
 
 
 def tray_action(base, text: str):
@@ -47,7 +47,7 @@ def test_close_hides_to_tray_when_enabled(with_tray, base):
 
 def test_turning_switch_off_again_restores_normal_close(with_tray, base):
     turn_switch_on(base)
-    base.preferences_page.close_to_tray_switch.setChecked(False)
+    base.preferences_dialog.close_to_tray_switch.setChecked(False)
     assert not base.tray_icon.isVisible()
     assert QApplication.quitOnLastWindowClosed()
     assert try_to_close(base).isAccepted()
@@ -59,7 +59,7 @@ def test_preference_stays_on_a_restart(with_tray, qtbot, settings_path):
     first_opening.settings.sync()
 
     second_opening = make_base(qtbot, settings_path)
-    assert second_opening.preferences_page.close_to_tray_switch.isChecked()
+    assert second_opening.preferences_dialog.close_to_tray_switch.isChecked()
     assert second_opening.tray_icon.isVisible()
     assert not try_to_close(second_opening).isAccepted()
 
@@ -77,7 +77,7 @@ def test_no_system_tray_on_a_desktop_closes_app_normally(qtbot, settings_path, m
     assert not base.tray_icon.isVisible()
     assert QApplication.quitOnLastWindowClosed()
     assert try_to_close(base).isAccepted()
-    assert not base.preferences_page.close_to_tray_switch.isEnabled()
+    assert not base.preferences_dialog.close_to_tray_switch.isEnabled()
 
 
 def test_left_clicking_tray_icon_toggles_the_window(with_tray, base):

@@ -10,7 +10,7 @@ import pytest
     ]
 )
 def test_committing_a_preset_label_strips_the_spaces(base, typed, saved):
-    field = base.preferences_page.preset_time_labels[1]
+    field = base.preferences_dialog.preset_time_labels[1]
     field.setText(typed)
     field.editingFinished.emit()
     assert field.text() == saved
@@ -19,7 +19,7 @@ def test_committing_a_preset_label_strips_the_spaces(base, typed, saved):
 
 
 def test_spaces_added_to_an_already_saved_label_are_still_removed_from_the_field(base):
-    field = base.preferences_page.preset_time_labels[1]
+    field = base.preferences_dialog.preset_time_labels[1]
     field.setText("Reading Session")
     field.editingFinished.emit()
 

@@ -16,7 +16,7 @@ class FramelessDialog(QDialog):
     """Rounded, frameless dialog with a close-only title bar.
     Subclasses add their content to self.main_layout."""
 
-    def __init__(self, parent: QWidget, prefs: Preferences, width: int, height: int):
+    def __init__(self, parent: QWidget, prefs: Preferences, width: int | None = None, height: int | None = None):
         super().__init__(parent)
         self.prefs = prefs
         self.custom_title_bar = DialogTitleBar()
@@ -25,7 +25,9 @@ class FramelessDialog(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setObjectName("dialog")
-        self.setFixedSize(width, height)
+        #* Without an explicit size, the subclass calls fit_to_content() once its layout is built
+        if width and height:
+            self.setFixedSize(width, height)
 
         self.main_layout = QVBoxLayout(self)
         self.main_layout.setContentsMargins(0, 0, 0, 0)
@@ -34,6 +36,11 @@ class FramelessDialog(QDialog):
 
         #* close() rejects the dialog, which emits finished, so cleanup belongs on finished
         self.custom_title_bar.close_dialog_signal.connect(self.close)
+
+
+    def fit_to_content(self, min_width: int = 0) -> None:
+        hint = self.sizeHint()
+        self.setFixedSize(max(hint.width(), min_width), hint.height())
 
 
     def paintEvent(self, event) -> None:

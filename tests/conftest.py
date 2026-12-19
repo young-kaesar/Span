@@ -68,13 +68,12 @@ def tick(base_window, n=1):
 def press_preferences_btn(qtbot, base_window):
     qtbot.mouseClick(base_window.title_bar.preferences_btn, Qt.MouseButton.LeftButton)
 
-#> ――――――――――――――― Preferences Page's Custom Title Bar Helper ―――――――――――――――
+#> ――――――――――――――― Preferences Dialog Helpers ―――――――――――――――
 
-def press_back_btn(qtbot, base_window):
-    qtbot.mouseClick(base_window.preferences_page.preferences_title_bar.back_btn,
+def press_preferences_close_btn(qtbot, base_window):
+    qtbot.mouseClick(base_window.preferences_dialog.custom_title_bar.close_btn,
                      Qt.MouseButton.LeftButton)
 
-#> ――――――――――――――― Preferences Page Helpers ―――――――――――――――
 
 def turn_preset_switch_on(base):
-    base.preferences_page.show_presets_switch.setChecked(True)
+    base.preferences_dialog.show_presets_switch.setChecked(True)
