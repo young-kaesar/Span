@@ -1,0 +1,175 @@
+import helpers
+from preferences import Preferences
+from alarm_audio import AlarmPlayer
+from background_audio import BackgroundPlayer
+from title_bars import DialogTitleBar
+from config import ALARM_SOUNDS, BACKGROUND_SOUNDS, CHOICES, DEFAULT_PREFERENCES, NO_SOUND
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (
+    QWidget, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+    QRadioButton, QButtonGroup, QSlider
+    )
+
+
+class FramelessDialog(QDialog):
+    """Rounded, frameless dialog with a close-only title bar.
+    Subclasses add their content to self.main_layout."""
+
+    def __init__(self, parent: QWidget, prefs: Preferences, width: int, height: int):
+        super().__init__(parent)
+        self.prefs = prefs
+        self.custom_title_bar = DialogTitleBar()
+
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setObjectName("dialog")
+        self.setFixedSize(width, height)
+
+        self.main_layout = QVBoxLayout(self)
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.setSpacing(0)
+        self.main_layout.addWidget(self.custom_title_bar)
+
+        #* close() rejects the dialog, which emits finished, so cleanup belongs on finished
+        self.custom_title_bar.close_dialog_signal.connect(self.close)
+
+
+    def paintEvent(self, event) -> None:
+        helpers.paint_rounded_background(self)
+
+#> ―――――――――――――――――――――――――――――― SOUND CHOICE DIALOGS ――――――――――――――――――――――――――――――
+
+class SoundChoiceDialog(FramelessDialog):
+    """One radio button per sound. Picking one saves it under pref_key and plays a preview"""
+
+    def __init__(self, parent: QWidget, prefs: Preferences, pref_key: str, sounds: dict,
+                 keys: list[str], player: AlarmPlayer | BackgroundPlayer, default_key: str | None = None):
+        super().__init__(parent, prefs, width=385, height=425) #! temp values
+        self.pref_key = pref_key
+        self.player = player
+
+        self.btn_group = QButtonGroup(self)
+        self.radio_buttons: dict[str, QRadioButton] = {}
+
+        btn_group_layout = QVBoxLayout()
+        btn_group_layout.setContentsMargins(24, 16, 24, 16)
+        btn_group_layout.setSpacing(8)
+        for key in keys:
+            btn = QRadioButton(helpers.sound_label(key, sounds, NO_SOUND, default_key=default_key))
+            btn.clicked.connect(lambda _checked, k=key: self.save_choice_and_play_preview(sound_key=k))
+            self.btn_group.addButton(btn)
+            btn_group_layout.addWidget(btn)
+            self.radio_buttons[key] = btn
+        self.main_layout.addLayout(btn_group_layout)
+
+        self.finished.connect(lambda _result: self.stop_preview())
+
+
+    def stop_preview(self) -> None:
+        raise NotImplementedError
+
+
+    def showEvent(self, event) -> None:
+        saved_button = self.radio_buttons.get(self.prefs.get(key=self.pref_key))
+        if saved_button:
+            saved_button.setChecked(True)
+        super().showEvent(event)
+
+
+    def save_choice_and_play_preview(self, sound_key: str) -> None:
+        self.player.set_sound(key=sound_key)
+        self.player.play_preview()
+        self.prefs.set(key=self.pref_key, value=sound_key)
+
+
+class ChooseAlarmSoundDialog(SoundChoiceDialog):
+    def __init__(self, parent: QWidget, prefs: Preferences):
+        alarm_keys = [key for key in CHOICES["alarm_sound"] if key != NO_SOUND]
+        super().__init__(
+            parent, prefs,
+            pref_key="alarm_sound",
+            sounds=ALARM_SOUNDS,
+            keys=[*alarm_keys, NO_SOUND],
+            player=AlarmPlayer(sound_key=""),
+            default_key=DEFAULT_PREFERENCES["alarm_sound"],
+        )
+
+
+    def stop_preview(self) -> None:
+        self.player.stop_playing()
+
+
+class ChooseBackgroundSoundDialog(SoundChoiceDialog):
+    def __init__(self, parent: QWidget, prefs: Preferences):
+        super().__init__(
+            parent, prefs,
+            pref_key="background_noise",
+            sounds=BACKGROUND_SOUNDS,
+            keys=CHOICES["background_noise"],
+            player=BackgroundPlayer(sound_key="", prefs=prefs),
+        )
+
+        self.volume_icon = QLabel(self)
+        self.volume_slider = QSlider(Qt.Orientation.Horizontal, self)
+        self.volume_slider.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.volume_slider.setRange(0, 100)
+        self.volume_slider.setValue(self.prefs.get(key="user_volume"))
+
+        slider_layout = QHBoxLayout()
+        slider_layout.setContentsMargins(24, 0, 24, 20)
+        slider_layout.setSpacing(12)
+        slider_layout.addWidget(self.volume_icon)
+        slider_layout.addWidget(self.volume_slider)
+        self.main_layout.addLayout(slider_layout)
+
+        self.volume_slider.valueChanged.connect(lambda value: self.prefs.set(key="user_volume", value=value))
+        self.volume_slider.valueChanged.connect(self.update_volume_icon)
+        self.update_volume_icon(self.volume_slider.value())
+
+
+    #* Even if "play only when timer is on" is False, the preview should stop
+    #* so that the constant one starts
+    def stop_preview(self) -> None:
+        self.player.stop_preview()
+
+
+    def update_volume_icon(self, value: int) -> None:
+        self.volume_icon.setPixmap(helpers.icon_pixmap("volume_off" if value == 0 else "volume_on", width=20))
+
+#> ―――――――――――――――――――――――――――――― RESET CONFIRMATION ――――――――――――――――――――――――――――――
+
+class ResetToDefaultConfirmationDialog(FramelessDialog):
+    def __init__(self, parent: QWidget, prefs: Preferences):
+        super().__init__(parent, prefs, width=320, height=260)
+
+        self.lbl = QLabel("Are you sure you want to reset all current saved preferences?", self)
+        self.lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl.setWordWrap(True)
+
+        self.yes_btn = QPushButton("Yes", self)
+        self.no_btn = QPushButton("Cancel", self)
+        self.yes_btn.setObjectName("btn-action")
+        self.no_btn.setObjectName("btn-action")
+
+        btns_layout = QHBoxLayout()
+        btns_layout.addStretch()
+        btns_layout.addWidget(self.no_btn)
+        btns_layout.addWidget(self.yes_btn)
+        btns_layout.addStretch()
+
+        content_layout = QVBoxLayout()
+        content_layout.setContentsMargins(24, 20, 24, 20)
+        content_layout.setSpacing(24)
+        content_layout.addWidget(self.lbl)
+        content_layout.addLayout(btns_layout)
+        self.main_layout.addLayout(content_layout)
+
+        self.no_btn.clicked.connect(self.close)
+        self.yes_btn.clicked.connect(self.reset_all)
+
+
+    def reset_all(self) -> None:
+        self.prefs.reset_all_preferences()
+        self.close()

@@ -37,8 +37,19 @@ PRESET_TIME_PATTERN = re.compile(r"(?!00:00:00)([01][0-9]|2[0-3]):[0-5][0-9]:[0-
 #* This is what the preset fields accepts
 PRESET_TIME_TYPING_REGEX = r"^([01]?[0-9]|2[0-3])(:[0-5]?[0-9]){0,2}$"
 
+PRESET_SLOTS = (1, 2, 3)
+
+
+def preset_time_key(n: int) -> str:
+    return f"preset_time_0{n}"
+
+
+def preset_label_key(n: int) -> str:
+    return f"preset_label_0{n}"
+
+
 #* This is used on the Preferences module for checking bad input
-PATTERNS = {f"preset_time_0{n}": PRESET_TIME_PATTERN for n in (1, 2, 3)}
+PATTERNS = {preset_time_key(n): PRESET_TIME_PATTERN for n in PRESET_SLOTS}
 
 #* Used to create the warning bfr alarm combo box and transfer its value to the users's .ini file
 WARNING_OPTIONS = {

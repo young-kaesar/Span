@@ -1,18 +1,8 @@
-from __future__ import annotations
 import re
-from typing import TYPE_CHECKING
-from PyQt6.QtCore import QTime
-
-if TYPE_CHECKING:
-    from PyQt6.QtWidgets import(
-        QVBoxLayout,
-        QHBoxLayout,
-        QPushButton,
-        QCheckBox,
-        QComboBox,
-        QLineEdit,
-        QLabel,
-    )
+from PyQt6.QtCore import QTime, Qt
+from PyQt6.QtGui import QColor, QPainter, QPixmap
+from config import ICONS
+from style import WINDOW_BG_COLOR, WINDOW_RADIUS
 
 
 def sound_label(key: str, sounds: dict, no_sound: str, default_key: str | None = None) -> str:
@@ -20,52 +10,22 @@ def sound_label(key: str, sounds: dict, no_sound: str, default_key: str | None =
     return f"{label} (Default)" if key == default_key else label
 
 
-
-
-
-
-
-#! MIGHT BE USELESS NOW
-def add_widget_to_layout(
-    layout: QVBoxLayout | QHBoxLayout,
-    widgets: list[QPushButton | QCheckBox | QComboBox | QLabel]
-) -> None:
-    for widget in widgets:
-        layout.addWidget(widget)
-
-
-def add_layout_to_layout(
-    parent_layout: QVBoxLayout | QHBoxLayout,
-    child_layouts: list[QVBoxLayout | QHBoxLayout]
-) -> None:
-    for layout in child_layouts:
-        parent_layout.addLayout(layout)
-
-
-def set_to_detect_input_in_fields(fields: list[QLineEdit], slot) -> None:
-    for field in fields:
-        field.textChanged.connect(slot)
-
-
-def clear_all_fields(fields: list[QLineEdit]) -> None:
-    for field in fields:
-        field.clear()
-
-
-def make_fields_read_only(fields: list[QLineEdit], read_only=True) -> None:
-    for field in fields:
-        field.setReadOnly(read_only)
-
-
-def add_items_to_combo_box(config_const: dict, combo_box: QComboBox) -> None:
-    for label, path in config_const.items():
-        combo_box.addItem(label, str(path))
-
-
-# ~~~STYLE~~~ 
 def refresh_style(widget) -> None:
     widget.style().unpolish(widget)
     widget.style().polish(widget)
+
+
+#* Frameless windows are translucent, so their rounded background is painted by hand
+def paint_rounded_background(widget) -> None:
+    painter = QPainter(widget)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setBrush(QColor(WINDOW_BG_COLOR))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.drawRoundedRect(widget.rect(), WINDOW_RADIUS, WINDOW_RADIUS)
+
+
+def icon_pixmap(icon_key: str, width: int) -> QPixmap:
+    return QPixmap(str(ICONS[icon_key])).scaledToWidth(width, Qt.TransformationMode.SmoothTransformation)
 
 
 #* This helper function is to fix non proper fields when saving preset times

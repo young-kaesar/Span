@@ -1,3 +1,13 @@
+#* Colors used from Python code (custom painting, palettes, third party widgets)
+#* that the stylesheet below can't reach
+WINDOW_BG_COLOR = "#13131c"
+WINDOW_RADIUS = 20
+PLACEHOLDER_COLOR = "#55556E"
+SWITCH_COLORS = {
+    "bg_color": "#2A2A40",
+    "circle_color": "#f0f6ff",
+    "active_color": "#4a89d9",
+}
 
 STYLESHEET = """
 /* ---------- SURFACES ---------- */

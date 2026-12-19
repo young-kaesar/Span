@@ -4,7 +4,7 @@ from PyQt6.QtCore import QSettings
 from PyQt6.QtGui import QCloseEvent
 from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
 
-from src.main import Base
+from main import Base
 from tests.conftest import make_base
 
 

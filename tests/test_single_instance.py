@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from src.single_instance import SingleInstanceMessenger
+from single_instance import SingleInstanceMessenger
 
 
 @pytest.fixture

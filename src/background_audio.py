@@ -32,6 +32,13 @@ class BackgroundPlayer(QObject):
 
         self.set_sound(sound_key)
 
+        self.prefs.changed_signal.connect(self.on_pref_changed)
+
+
+    def on_pref_changed(self, key: str, _value) -> None:
+        if key == "user_volume":
+            self.apply_user_volume()
+
 
     def set_sound(self, key: str) -> None:
         path = BACKGROUND_SOUNDS.get(key)

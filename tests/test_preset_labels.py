@@ -15,7 +15,7 @@ def test_committing_a_preset_label_strips_the_spaces(base, typed, saved):
     field.editingFinished.emit()
     assert field.text() == saved
     assert base.prefs.get("preset_label_01") == saved
-    assert base.preferences_page.preset_buttons[1].text() == f"00:30:00\n{saved}"
+    assert base.timer_page.preset_buttons[1].text() == f"00:30:00\n{saved}"
 
 
 def test_spaces_added_to_an_already_saved_label_are_still_removed_from_the_field(base):

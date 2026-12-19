@@ -2,9 +2,9 @@ import pytest
 from PyQt6.QtCore import QSettings, QTime, Qt
 from PyQt6.QtGui import QValidator
 
-from src import helpers
-from src.config import DEFAULT_PREFERENCES, PRESET_TIME_PATTERN
-from src.main import Base
+import helpers
+from config import DEFAULT_PREFERENCES, PRESET_TIME_PATTERN
+from main import Base
 from tests.conftest import (
     make_base, set_timer_fields, get_timer_fields, press_start_btn, turn_preset_switch_on
 )
@@ -17,7 +17,7 @@ def commit_time(base, n: int, text: str) -> None:
 
 
 def click_preset_btn(base, n: int) -> None:
-    base.preferences_page.preset_buttons[n].click()
+    base.timer_page.preset_buttons[n].click()
 
 
 @pytest.mark.parametrize("n", (1, 2, 3))
@@ -134,11 +134,10 @@ def test_edited_preset_updates_its_button_and_what_it_sends(qtbot, base):
     label.setText("Lock in")
     label.editingFinished.emit()
 
-    button = base.preferences_page.preset_buttons[1]
+    button = base.timer_page.preset_buttons[1]
     assert button.text() == "05:15:00\nLock in"
-    with qtbot.waitSignal(base.preferences_page.pref_btn_signal, timeout=100) as blocker:
-        button.click()
-    assert blocker.args == ["05:15:00"]
+    button.click()
+    assert get_timer_fields(base) == ("05", "15", "00")
 
 
 def test_clicking_a_preset_btn_fills_the_timer_clock(base):
@@ -178,7 +177,7 @@ def test_a_corrupt_saved_preset_falls_back_to_the_default(qtbot, settings_path):
     for n in (1, 2, 3):
         default = DEFAULT_PREFERENCES[f"preset_time_0{n}"]
         assert base.preferences_page.preset_time_fields[n].text() == default
-        assert base.preferences_page.preset_buttons[n].text().startswith(default)
+        assert base.timer_page.preset_buttons[n].text().startswith(default)
 
     #* If by clicking on the preset button and the timer works, then it got
     #* corrected to the valid default value
@@ -194,4 +193,4 @@ def test_edited_preset_survive_a_restart(qtbot, settings_path):
     #* Opening again using the same settings
     second = make_base(qtbot, settings_path)
     assert second.preferences_page.preset_time_fields[3].text() == "04:45:00"
-    assert second.preferences_page.preset_buttons[3].text().startswith("04:45:00")
+    assert second.timer_page.preset_buttons[3].text().startswith("04:45:00")

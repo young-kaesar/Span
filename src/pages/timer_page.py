@@ -1,0 +1,352 @@
+import helpers
+from preferences import Preferences
+from notifier import send_notification
+from alarm_audio import AlarmPlayer
+from background_audio import BackgroundPlayer
+from style import PLACEHOLDER_COLOR
+from config import ICONS, PRESET_SLOTS, preset_time_key, preset_label_key
+
+from PyQt6.QtMultimedia import QMediaPlayer
+from PyQt6.QtGui import QIcon, QRegularExpressionValidator, QPalette, QColor
+from PyQt6.QtCore import QRegularExpression, QTime, QTimer, pyqtSignal, Qt, QSize
+from PyQt6.QtWidgets import (
+    QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushButton, QLabel,
+    QSystemTrayIcon, QGraphicsOpacityEffect, QGridLayout
+    )
+
+
+TICK_MS = 1000
+MIDNIGHT = QTime(0, 0, 0)
+PRESET_LABEL_MAX_CHARS = 20
+
+
+class TimerPage(QWidget):
+    alarm_signal = pyqtSignal()
+
+    def __init__(self, prefs: Preferences, tray_icon: QSystemTrayIcon):
+        super().__init__()
+        self.prefs = prefs
+        self.tray_icon = tray_icon
+
+        self.time = QTime()
+        self.timer = QTimer(self)
+        self.timer.setInterval(TICK_MS)
+        self.resume_ms = TICK_MS
+
+        self.warning_bfr_end = self.prefs.get(key="warning_bfr_end")
+        self.notif_sound = AlarmPlayer(sound_key="warning_bfr_end_notif")
+        self.alarm_sound = AlarmPlayer(sound_key=self.prefs.get("alarm_sound"))
+        self.background_noise = BackgroundPlayer(sound_key=self.prefs.get("background_noise"), prefs=prefs)
+        self.background_noise_constantly_decision(only_with_timer=self.prefs.get(key="play_only_when_timer_on"))
+
+        self.start_icon = QIcon(str(ICONS["start_btn"]))
+        self.pause_icon = QIcon(str(ICONS["pause_btn"]))
+
+        self.hours_field = QLineEdit(self)
+        self.minutes_field = QLineEdit(self)
+        self.seconds_field = QLineEdit(self)
+        self.digits_fields = [self.hours_field, self.minutes_field, self.seconds_field]
+
+        self.colon = QLabel(self)
+        self.colon2 = QLabel(self)
+        self.colon_opacities: list[QGraphicsOpacityEffect] = []
+        self.digits_dimmed = False
+
+        self.start_and_pause_btn = QPushButton(self)
+        self.cancel_btn = QPushButton(self)
+
+        #* The buttons live in a container widget so they can be shown/hidden as one
+        self.preset_buttons_container = QWidget()
+        self.preset_buttons: dict[int, QPushButton] = {n: self.make_preset_button(n) for n in PRESET_SLOTS}
+        self.refresh_preset_buttons()
+
+        self.initUI()
+
+
+    def initUI(self) -> None:
+        timer_page_layout = QVBoxLayout(self)
+        timer_page_layout.setContentsMargins(24, 8, 24, 28)
+        timer_page_layout.setSpacing(0)
+
+        self.preset_buttons_container.setFixedHeight(88)
+        preset_buttons_layout = QHBoxLayout(self.preset_buttons_container)
+        preset_buttons_layout.setContentsMargins(0, 8, 0, 16)
+        preset_buttons_layout.setSpacing(12)
+        preset_buttons_layout.addStretch()
+        for button in self.preset_buttons.values():
+            preset_buttons_layout.addWidget(button)
+        preset_buttons_layout.addStretch()
+
+        hour_validator = QRegularExpressionValidator(QRegularExpression(r"^([01]?[0-9]|2[0-3])?$"))
+        min_sec_validator = QRegularExpressionValidator(QRegularExpression(r"^([0-5]?[0-9]?)$"))
+        validators = (hour_validator, min_sec_validator, min_sec_validator)
+
+        palette = self.hours_field.palette()
+        palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(PLACEHOLDER_COLOR))
+
+        for field, validator in zip(self.digits_fields, validators):
+            field.setValidator(validator)
+            field.setObjectName("digits-field")
+            field.setFixedSize(96, 104)
+            field.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            field.setPlaceholderText("00")
+            field.setPalette(palette)
+            field.textChanged.connect(self.update_clear_btn_state)
+
+        colon_pixmap = helpers.icon_pixmap("colon", width=52)
+        for colon in (self.colon, self.colon2):
+            colon.setPixmap(colon_pixmap)
+            colon.setObjectName("digits-colon")
+            colon.setFixedSize(28, 104)
+            colon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            opacity = QGraphicsOpacityEffect(colon)
+            colon.setGraphicsEffect(opacity)
+            self.colon_opacities.append(opacity)
+
+        digits_layout = QHBoxLayout()
+        digits_layout.setSpacing(0)
+        digits_layout.setContentsMargins(0, 0, 0, 0)
+        digits_layout.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        for widget in (self.hours_field, self.colon, self.minutes_field, self.colon2, self.seconds_field):
+            digits_layout.addWidget(widget)
+
+        self.start_and_pause_btn.setObjectName("btn-start")
+        self.start_and_pause_btn.setIcon(self.start_icon)
+        self.start_and_pause_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.start_and_pause_btn.setFixedWidth(52)
+        self.start_and_pause_btn.setMinimumHeight(52)
+        self.start_and_pause_btn.setIconSize(QSize(105, 105))
+
+        self.cancel_btn.setObjectName("btn-cancel")
+        self.cancel_btn.setIcon(QIcon(str(ICONS["cancel_btn"])))
+        self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.cancel_btn.setIconSize(QSize(34, 34))
+        self.cancel_btn.setDisabled(True)
+
+        buttons_layout = QGridLayout()
+        buttons_layout.setColumnStretch(0, 1)
+        buttons_layout.setColumnStretch(1, 0)
+        buttons_layout.setColumnStretch(2, 1)
+        buttons_layout.addWidget(self.start_and_pause_btn, 0, 1, alignment=Qt.AlignmentFlag.AlignCenter)
+        buttons_layout.addWidget(self.cancel_btn, 0, 0, alignment=Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom)
+
+        timer_page_layout.addWidget(self.preset_buttons_container)
+        timer_page_layout.addStretch(2)
+        timer_page_layout.addLayout(digits_layout)
+        timer_page_layout.addSpacing(28)
+        timer_page_layout.addLayout(buttons_layout)
+        timer_page_layout.addStretch(3)
+
+        self.start_and_pause_btn.clicked.connect(self.start_timer)
+        self.cancel_btn.clicked.connect(self.clear_timer)
+        self.timer.timeout.connect(self.update_display_time)
+
+    #> ――――――――――――――― PRESET BUTTONS ―――――――――――――――
+
+    def make_preset_button(self, n: int) -> QPushButton:
+        button = QPushButton()
+        button.setObjectName("btn-preset")
+        button.setFixedSize(150, 58)
+        button.clicked.connect(lambda _checked: self.start_from_preset(self.prefs.get(key=preset_time_key(n))))
+        return button
+
+
+    def refresh_preset_buttons(self) -> None:
+        for n, button in self.preset_buttons.items():
+            time = self.prefs.get(key=preset_time_key(n))
+            label = self.prefs.get(key=preset_label_key(n))
+            if len(label) > PRESET_LABEL_MAX_CHARS:
+                label = f"{label[:PRESET_LABEL_MAX_CHARS]}..."
+            button.setText(f"{time}\n{label}")
+
+
+    def set_presets_visible(self, visible: bool) -> None:
+        for button in self.preset_buttons.values():
+            button.setVisible(visible)
+
+
+    def start_from_preset(self, time: str) -> None:
+        #* Prevents a button from setting the time in an existing countdown
+        if self.time.isValid():
+            return
+
+        parsed = QTime.fromString(time, "HH:mm:ss")
+        if not parsed.isValid():
+            return
+
+        self.show_time(parsed)
+        self.start_timer()
+
+    #> ――――――――――――――― SOUNDS ―――――――――――――――
+
+    def background_noise_constantly_decision(self, only_with_timer: bool) -> None:
+        state = self.background_noise.player.playbackState()
+        if not only_with_timer:
+            if state in (QMediaPlayer.PlaybackState.StoppedState, QMediaPlayer.PlaybackState.PausedState):
+                self.background_noise.player.play()
+        elif state == QMediaPlayer.PlaybackState.PlayingState and not self.timer.isActive():
+            self.background_noise.player.stop()
+
+
+    def updated_background_noise_sound(self) -> None:
+        self.background_noise.set_sound(key=self.prefs.get(key="background_noise"))
+
+
+    def play_background_noise_if_wanted(self) -> None:
+        wanted = self.timer.isActive() or not self.prefs.get(key="play_only_when_timer_on")
+        if wanted and not self.background_noise.output.isMuted():
+            self.background_noise.player.play()
+
+
+    def pause_background_noise_if_timer_only(self) -> None:
+        if self.prefs.get(key="play_only_when_timer_on"):
+            self.background_noise.player.pause()
+
+
+    def update_alarm_sound(self) -> None:
+        self.alarm_sound.set_sound(key=self.prefs.get(key="alarm_sound"))
+
+
+    def ring_alarm(self) -> None:
+        self.alarm_sound.play_infinite_loop()
+
+
+    def silence_alarm(self) -> None:
+        self.alarm_sound.stop_playing()
+        self.background_noise_constantly_decision(only_with_timer=self.prefs.get("play_only_when_timer_on"))
+
+    #> ――――――――――――――― WARNING BEFORE END ―――――――――――――――
+
+    def update_warning_bfr_end(self) -> None:
+        self.warning_bfr_end = self.prefs.get(key="warning_bfr_end")
+
+
+    def play_warning_notif(self) -> None:
+        title = "Warning Before End of Timer"
+        text = f"{self.warning_bfr_end} minutes remaining for the end"
+        timeout_ms = 4500
+
+        self.background_noise.duck()
+        QTimer.singleShot(timeout_ms, self.background_noise.restore_volume)
+
+        icon_path = str(ICONS["temp_icon"]) #! Placeholder for logo
+        sent = send_notification(title, text, icon=icon_path, timeout_ms=timeout_ms)
+        if not sent and self.tray_icon.isVisible():
+            self.tray_icon.showMessage(title, text, QIcon(icon_path), timeout_ms)
+        self.notif_sound.play_once()
+
+    #> ――――――――――――――― DIGITS DISPLAY ―――――――――――――――
+
+    def show_time(self, time: QTime) -> None:
+        for field, value in zip(self.digits_fields, (time.hour(), time.minute(), time.second())):
+            field.setText(f"{value:02d}")
+
+
+    #* When the timer is not on, the cancel button is only enabled while any field has input
+    def update_clear_btn_state(self) -> None:
+        self.cancel_btn.setEnabled(any(field.text() for field in self.digits_fields))
+
+
+    def set_fields_read_only(self, read_only: bool) -> None:
+        for field in self.digits_fields:
+            field.setReadOnly(read_only)
+
+
+    def set_digits_dim(self, dim: bool) -> None:
+        if dim == self.digits_dimmed:
+            return
+        self.digits_dimmed = dim
+        for widget in (*self.digits_fields, self.colon, self.colon2):
+            widget.setProperty("dim", dim)
+            helpers.refresh_style(widget)
+        for opacity in self.colon_opacities:
+            opacity.setOpacity(0.35 if dim else 1.0)
+
+
+    def clear_field_error(self) -> None:
+        for field in self.digits_fields:
+            if field.property("error"):
+                field.setProperty("error", False)
+                helpers.refresh_style(field)
+
+
+    def flash_empty_fields(self) -> None:
+        for field in self.digits_fields:
+            field.setProperty("error", True)
+            helpers.refresh_style(field)
+        QTimer.singleShot(500, self.clear_field_error)
+
+    #> ――――――――――――――― COUNTDOWN ―――――――――――――――
+
+    def pause_timer(self) -> None:
+        self.resume_ms = max(self.timer.remainingTime(), 0)
+        self.timer.stop()
+        self.set_digits_dim(True)
+        self.start_and_pause_btn.setIcon(self.start_icon)
+
+
+    #* The start button toggles: it starts or resumes a countdown, or pauses a running one
+    def start_timer(self) -> None:
+        if self.timer.isActive():
+            self.pause_timer()
+            self.pause_background_noise_if_timer_only()
+            return
+
+        #* .isValid() is False when the QTime is null, meaning no countdown has been set yet
+        if not self.time.isValid():
+            h, m, s = (int(field.text() or 0) for field in self.digits_fields)
+            tm = QTime(h, m, s)
+
+            if not tm.isValid() or tm == MIDNIGHT:
+                self.flash_empty_fields()
+                return
+
+            self.time = tm
+            #* Stores the last session used, so it can be repeated if wanted
+            self.last_time = tm
+
+        self.timer.start(self.resume_ms)
+        self.set_digits_dim(False)
+        self.background_noise.player.play()
+        self.set_fields_read_only(True)
+        self.start_and_pause_btn.setIcon(self.pause_icon)
+        self.cancel_btn.setEnabled(True)
+
+
+    def clear_timer(self) -> None:
+        self.timer.stop()
+        self.set_digits_dim(False)
+        self.clear_field_error()
+        self.pause_background_noise_if_timer_only()
+        self.time = QTime()
+        self.resume_ms = TICK_MS
+        self.timer.setInterval(TICK_MS)
+        for field in self.digits_fields:
+            field.clear()
+        self.set_fields_read_only(False)
+        self.start_and_pause_btn.setIcon(self.start_icon)
+        self.cancel_btn.setDisabled(True)
+
+
+    def update_display_time(self) -> None:
+        #* After resuming from a pause the first tick uses the leftover ms, so go back to a full second.
+        #* Guarded because setInterval restarts a running timer
+        if self.timer.interval() != TICK_MS:
+            self.timer.setInterval(TICK_MS)
+
+        self.time = self.time.addSecs(-1)
+        self.show_time(self.time)
+
+        #* If the warning is on and the remaining time equals it, warn the user
+        if self.warning_bfr_end and self.time.addSecs(-self.warning_bfr_end * 60) == MIDNIGHT:
+            self.play_warning_notif()
+
+        if self.time == MIDNIGHT:
+            self.clear_timer()
+            self.background_noise.player.pause()
+            self.alarm_signal.emit() #* Changes to the alarm page and plays the alarm
+
+
+    def repeat(self) -> None:
+        self.show_time(self.last_time)
+        self.start_timer()

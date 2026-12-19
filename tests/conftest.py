@@ -1,7 +1,7 @@
 import pytest
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import Qt, QStandardPaths, QSettings
-from src.main import Base
+from main import Base
 
 
 @pytest.fixture

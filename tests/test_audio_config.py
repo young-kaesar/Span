@@ -1,5 +1,5 @@
 import pytest
-from src.config import ALARM_SOUNDS
+from config import ALARM_SOUNDS
 from PyQt6.QtCore import QUrl
 
 
