@@ -14,6 +14,8 @@ def make_title_btn(icon_key: str, object_name: str, icon_size: int | None = None
     if icon_size:
         btn.setIconSize(QSize(icon_size, icon_size))
     btn.setObjectName(object_name)
+    #* Window controls shouldn't keep keyboard focus after a click (Space would press them again)
+    btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
     if pointer:
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
     return btn

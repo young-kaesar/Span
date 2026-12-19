@@ -14,7 +14,7 @@ from PyQt6.QtCore import QSettings, QStandardPaths, QCoreApplication, Qt, QLockF
 from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QStackedWidget, QSystemTrayIcon, QMenu
 
 
-#TODO FIX 1 FAILED TEST
+
 #TODO TIMER PAGE PRESET SHOULD BE INVISIBLE DURING AN CONSTRUCTED TIME (NOT NECESSARILY ACTIVE)
 #TODO FIX GAP AT THE TOP OF THE ALARM AND BACKGROUND DIALOG
 

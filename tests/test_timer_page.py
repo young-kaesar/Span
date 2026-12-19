@@ -1,5 +1,4 @@
 import pytest
-from PyQt6.QtGui import QValidator
 from PyQt6.QtCore import QTime
 from tests.conftest import set_timer_fields, get_timer_fields, press_start_btn, press_cancel_btn, tick
 
@@ -25,21 +24,6 @@ def test_cancel_button_is_switches_on_off_dynamically(base):
     assert base.timer_page.cancel_btn.isEnabled()
     set_timer_fields(base) #* All fields empty
     assert not base.timer_page.cancel_btn.isEnabled()
-
-
-@pytest.mark.parametrize(
-    "txt_input, state",
-    [
-        pytest.param("3", QValidator.State.Acceptable, id="3_valid"),
-        pytest.param("23", QValidator.State.Acceptable, id="23_valid"),
-        pytest.param("24", QValidator.State.Invalid, id="24_invalid"),
-        pytest.param("a", QValidator.State.Invalid, id="not_number_invalid"),
-    ]
-)
-def test_hours_validator(base, txt_input, state):
-    #* .validate() returns a tuple in which the state is the first item
-    assert base.timer_page.hours_field.validator().validate(txt_input, len(txt_input))[0] == state
-
 
 
 @pytest.mark.parametrize(

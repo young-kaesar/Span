@@ -4,11 +4,12 @@ from notifier import send_notification
 from alarm_audio import AlarmPlayer
 from background_audio import BackgroundPlayer
 from style import PLACEHOLDER_COLOR
+from time_entry import TimeEntry, to_digits, total_seconds, MAX_SECONDS
 from config import ICONS, PRESET_SLOTS, preset_time_key, preset_label_key
 
 from PyQt6.QtMultimedia import QMediaPlayer
-from PyQt6.QtGui import QIcon, QRegularExpressionValidator, QPalette, QColor
-from PyQt6.QtCore import QRegularExpression, QTime, QTimer, pyqtSignal, Qt, QSize
+from PyQt6.QtGui import QIcon, QPalette, QColor, QShortcut, QKeySequence
+from PyQt6.QtCore import QTime, QTimer, pyqtSignal, Qt, QSize
 from PyQt6.QtWidgets import (
     QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushButton, QLabel,
     QSystemTrayIcon, QGraphicsOpacityEffect, QGridLayout
@@ -59,8 +60,12 @@ class TimerPage(QWidget):
         self.start_and_pause_btn = QPushButton(self)
         self.cancel_btn = QPushButton(self)
 
-        #* The buttons live in a container widget so they can be shown/hidden as one
+        #* The buttons live in a container widget so they can be shown/hidden as one. Its height stays
+        #* reserved while hidden, so the clock sits in the same, centered, spot with or without presets
         self.preset_buttons_container = QWidget()
+        policy = self.preset_buttons_container.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        self.preset_buttons_container.setSizePolicy(policy)
         self.preset_buttons: dict[int, QPushButton] = {n: self.make_preset_button(n) for n in PRESET_SLOTS}
         self.refresh_preset_buttons()
 
@@ -82,18 +87,15 @@ class TimerPage(QWidget):
             preset_buttons_layout.addWidget(button)
         preset_buttons_layout.addStretch()
 
-        hour_validator = QRegularExpressionValidator(QRegularExpression(r"^([01]?[0-9]|2[0-3])?$"))
-        min_sec_validator = QRegularExpressionValidator(QRegularExpression(r"^([0-5]?[0-9]?)$"))
-        validators = (hour_validator, min_sec_validator, min_sec_validator)
-
         palette = self.hours_field.palette()
         palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(PLACEHOLDER_COLOR))
 
-        for field, validator in zip(self.digits_fields, validators):
-            field.setValidator(validator)
+        for field in self.digits_fields:
             field.setObjectName("digits-field")
             field.setFixedSize(96, 104)
-            field.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            #* Not AlignCenter: Qt hides the placeholder of a focused, center aligned field, which left
+            #* the focused slot blank. "00" fills all but 4px of the field, so it still looks centered
+            field.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             field.setPlaceholderText("00")
             field.setPalette(palette)
             field.textChanged.connect(self.update_clear_btn_state)
@@ -142,9 +144,29 @@ class TimerPage(QWidget):
         timer_page_layout.addLayout(buttons_layout)
         timer_page_layout.addStretch(3)
 
+        #* Typing goes through TimeEntry, which shifts digits across the slots Google timer style
+        self.time_entry = TimeEntry(self.digits_fields)
+        self.time_entry.submitted.connect(self.start_from_enter)
+
+        #* WindowShortcut: only fires while this window is the active one, never when another app
+        #* (or the Preferences dialog) has focus. It's also off while the alarm page is showing
+        self.pause_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Space), self)
+        self.pause_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+        self.pause_shortcut.activated.connect(self.toggle_pause)
+
+        #* A focused button gets "clicked" by Space, which would fight the shortcut above
+        for button in (self.start_and_pause_btn, self.cancel_btn, *self.preset_buttons.values()):
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
         self.start_and_pause_btn.clicked.connect(self.start_timer)
         self.cancel_btn.clicked.connect(self.clear_timer)
         self.timer.timeout.connect(self.update_display_time)
+
+    #* Seconds is where typing starts by default, like Google's timer. Done on show because
+    #* focus set before the window is on screen doesn't stick
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.seconds_field.setFocus()
 
     #> ――――――――――――――― PRESET BUTTONS ―――――――――――――――
 
@@ -166,11 +188,13 @@ class TimerPage(QWidget):
 
 
     def set_presets_visible(self, visible: bool) -> None:
+        #* The buttons are hidden too, otherwise the reserved strip would still demand their width
         for button in self.preset_buttons.values():
             button.setVisible(visible)
-        #* Applies the change now instead of on the next event loop pass, so the window's
-        #* minimum size reflects it right away (it matters before the window is first shown)
+        #* Applies that now instead of on the next event loop pass, so the window's minimum
+        #* size reflects it right away (it matters before the window is first shown)
         self.preset_buttons_container.layout().activate()
+        self.preset_buttons_container.setVisible(visible)
 
 
     def start_from_preset(self, time: str) -> None:
@@ -293,6 +317,18 @@ class TimerPage(QWidget):
         self.start_and_pause_btn.setIcon(self.start_icon)
 
 
+    #* Enter in the fields starts or resumes, but unlike the start button it never pauses
+    def start_from_enter(self) -> None:
+        if not self.timer.isActive():
+            self.start_timer()
+
+
+    #* Space only pauses/resumes a countdown that exists; it doesn't start a new one like Enter
+    def toggle_pause(self) -> None:
+        if self.time.isValid():
+            self.start_timer()
+
+
     #* The start button toggles: it starts or resumes a countdown, or pauses a running one
     def start_timer(self) -> None:
         if self.timer.isActive():
@@ -302,16 +338,16 @@ class TimerPage(QWidget):
 
         #* .isValid() is False when the QTime is null, meaning no countdown has been set yet
         if not self.time.isValid():
-            h, m, s = (int(field.text() or 0) for field in self.digits_fields)
-            tm = QTime(h, m, s)
-
-            if not tm.isValid() or tm == MIDNIGHT:
+            seconds = total_seconds(to_digits([field.text() for field in self.digits_fields]))
+            if not 0 < seconds <= MAX_SECONDS:
                 self.flash_empty_fields()
                 return
 
-            self.time = tm
+            #* Normalizes overflowing values typed in, e.g. 00:00:90 -> 00:01:30
+            self.time = MIDNIGHT.addSecs(seconds)
+            self.show_time(self.time)
             #* Stores the last session used, so it can be repeated if wanted
-            self.last_time = tm
+            self.last_time = self.time
 
         self.timer.start(self.resume_ms)
         self.set_digits_dim(False)
@@ -334,6 +370,7 @@ class TimerPage(QWidget):
         self.set_fields_read_only(False)
         self.start_and_pause_btn.setIcon(self.start_icon)
         self.cancel_btn.setDisabled(True)
+        self.seconds_field.setFocus()
 
 
     def update_display_time(self) -> None:
