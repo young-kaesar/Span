@@ -10,14 +10,14 @@ from preferences_dialog import PreferencesDialog
 from config import TEMP_LOCK_DIR, INSTANCE_SOCKET_NAME, ICONS
 
 from PyQt6.QtGui import QIcon
-from PyQt6.QtCore import QSettings, QStandardPaths, QCoreApplication, Qt, QLockFile
+from PyQt6.QtCore import QSettings, QStandardPaths, QCoreApplication, Qt, QLockFile, QSize, QByteArray
 from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QStackedWidget, QSystemTrayIcon, QMenu
 
 
 #TODO FIX 1 FAILED TEST
 #TODO TIMER PAGE PRESET SHOULD BE INVISIBLE DURING AN CONSTRUCTED TIME (NOT NECESSARILY ACTIVE)
 #TODO FIX GAP AT THE TOP OF THE ALARM AND BACKGROUND DIALOG
-#TODO WHEN MINIMIZING TO TRAY, IT RESETS THE MINIMUM SIZE INSTEAD OF GETTING THE RESIZED ONE
+
 #TODO MAKE THE LOGO AND REPLACE THE TEMP ICON
 #TODO MAKE THE TOOLTIP ICON SLIGHTLY CLOSER TO THE LABEL ON PREF PAGE
 #TODO ADD THE ACTUAL BACKGROUND SOUNDS BESIDE BROWN NOISE AND FIX BAD LOOPS ON ALARMS
@@ -26,6 +26,11 @@ from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QStackedWidget, 
 
 
 RESIZE_MARGIN = 10
+
+#* First launch size, a bit roomier than the minimum. Later launches reopen at the last saved size
+DEFAULT_SIZE = QSize(440, 440)
+#* Kept outside DEFAULT_PREFERENCES on purpose, so "Reset to Default" doesn't touch it
+GEOMETRY_KEY = "window/geometry"
 
 #* Which cursor to show when hovering each edge/corner of the frameless window
 EDGE_CURSORS = {
@@ -104,10 +109,14 @@ class Base(QWidget):
         if not self.is_tray_available():
             self.preferences_dialog.disable_tray_switch("No system tray available on this desktop")
 
+        #* Every way of quitting (close button, tray menu, logout) passes through aboutToQuit
+        QApplication.instance().aboutToQuit.connect(self.save_window_geometry)
         QApplication.instance().aboutToQuit.connect(self.settings.sync)
 
         self.update_tray()
         self.update_presets(enabled=self.prefs.get("show_presets"))
+        #* After update_presets, so the minimum size already accounts for the preset buttons
+        self.restore_window_geometry()
 
     #> ――――――――――――――― FRAMELESS WINDOW: PAINT AND RESIZE ―――――――――――――――
 
@@ -145,6 +154,19 @@ class Base(QWidget):
             if edges != Qt.Edge(0):
                 self.windowHandle().startSystemResize(edges)
         super().mousePressEvent(event)
+
+    #> ――――――――――――――― WINDOW SIZE BETWEEN LAUNCHES ―――――――――――――――
+
+    def restore_window_geometry(self) -> None:
+        geometry = self.settings.value(GEOMETRY_KEY)
+        if not (isinstance(geometry, QByteArray) and self.restoreGeometry(geometry)):
+            #* Grows past the default if the content needs it (e.g. preset buttons showing)
+            self.resize(DEFAULT_SIZE.expandedTo(self.minimumSizeHint()))
+
+
+    #* Size, position (where the platform allows it, Wayland doesn't) and maximized state
+    def save_window_geometry(self) -> None:
+        self.settings.setValue(GEOMETRY_KEY, self.saveGeometry())
 
     #> ――――――――――――――― USER SAVED PREFERENCES ―――――――――――――――
 

@@ -168,6 +168,9 @@ class TimerPage(QWidget):
     def set_presets_visible(self, visible: bool) -> None:
         for button in self.preset_buttons.values():
             button.setVisible(visible)
+        #* Applies the change now instead of on the next event loop pass, so the window's
+        #* minimum size reflects it right away (it matters before the window is first shown)
+        self.preset_buttons_container.layout().activate()
 
 
     def start_from_preset(self, time: str) -> None:
