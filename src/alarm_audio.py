@@ -1,6 +1,6 @@
 from PyQt6.QtCore import QObject, QUrl
 from PyQt6.QtMultimedia import QSoundEffect
-from .config import ALARM_SOUNDS, INFINITE_LOOP, PREVIEW_LOOP
+from config import ALARM_SOUNDS, INFINITE_LOOP, PREVIEW_LOOP
 
 
 class AlarmPlayer(QObject):

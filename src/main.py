@@ -2,14 +2,14 @@ import sys, os
 
 from datetime import datetime
 
-from . import helpers
-from .preferences import Preferences
-from .notifier import send_notification
-from .alarm_audio import AlarmPlayer
-from .background_audio import BackgroundPlayer
-from .single_instance import SingleInstanceMessenger
-from .style import STYLESHEET
-from .config import (
+import helpers
+from preferences import Preferences
+from notifier import send_notification
+from alarm_audio import AlarmPlayer
+from background_audio import BackgroundPlayer
+from single_instance import SingleInstanceMessenger
+from style import STYLESHEET
+from config import (
     PRESET_TIME_TYPING_REGEX, TEMP_LOCK_DIR, WARNING_OPTIONS, INSTANCE_SOCKET_NAME,
     ALARM_SOUNDS, NO_SOUND, BACKGROUND_SOUNDS, DEFAULT_PREFERENCES, ICONS
     )
@@ -39,9 +39,8 @@ from PyQt6.QtWidgets import (
 #TODO ADD THE ACTUAL BACKGROUND SOUNDS BESIDE BROWN NOISE AND FIX BAD LOOPS ON ALARMS
 #TODO PLACE COPYRIGHT MENTION AND MAKE AN ABOUT DIALOG FROM AN ICON BTN
 #TODO FIND OUT WHY ON MY LAPTOP THE ALARM SOUND IS LOW, BUT NOT BACKGROUND NOISE
-#* HONESTLY IT DOESN'T NEED TO BE RESIZED
 
-
+i
 class Base(QWidget):
     def __init__(self, settings: QSettings | None = None):
         super().__init__()
@@ -92,7 +91,7 @@ class Base(QWidget):
         #* Despite not having a default a normal title bar
         #* these two are used for the taskbar icon
         self.setWindowTitle("Span")
-        self.setWindowIcon(QIcon(str(ICONS["temp_icon"]))) #! Placeholder for logo
+        self.setWindowIcon(QIcon(str(ICONS["logo"]))) #! Placeholder for logo
 
         self.setMinimumSize(525, 505)
 

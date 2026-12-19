@@ -1,6 +1,6 @@
 from PyQt6.QtCore import QObject, QUrl, QTimer, QPropertyAnimation, QEasingCurve
 from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
-from .config import BACKGROUND_SOUNDS
+from config import BACKGROUND_SOUNDS
 
 PREVIEW_FADE_MS = 4000
 PREVIEW_FADE_OUT_AT_MS = 11000

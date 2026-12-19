@@ -86,6 +86,7 @@ ICONS = {
     "dots_btn": ICONS_PATH / "dots-btn.svg",
     "down_arrow": ICONS_PATH / "down-arrow.svg",
     "info": ICONS_PATH / "info.svg",
+    "logo": ICONS_PATH / "logo.png",
     "minimize_btn": ICONS_PATH / "minimize-btn.svg",
     "pause_btn": ICONS_PATH / "pause-btn.svg",
     "restart_btn": ICONS_PATH / "restart-btn.svg",

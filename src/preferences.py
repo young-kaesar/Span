@@ -1,5 +1,5 @@
 from PyQt6.QtCore import QObject, QSettings, pyqtSignal
-from .config import DEFAULT_PREFERENCES, CHOICES, PATTERNS
+from config import DEFAULT_PREFERENCES, CHOICES, PATTERNS
 
 
 class Preferences(QObject):
