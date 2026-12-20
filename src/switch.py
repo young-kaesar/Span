@@ -4,6 +4,13 @@ from PyQt6.QtWidgets import QCheckBox
 
 SWITCH_SIZE = (48, 24)
 KNOB_MARGIN = 3
+#* How far toward white the pill and knob go while hovered: just a touch
+HOVER_LIGHTEN = 0.12
+HOVER_MS = 160
+
+
+def lighten(color: QColor, amount: float) -> QColor:
+    return QColor.fromRgbF(*(c + (1 - c) * amount for c in color.getRgbF()[:3]), color.alphaF())
 
 
 class Switch(QCheckBox):
@@ -25,6 +32,11 @@ class Switch(QCheckBox):
         self.animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
         self.toggled.connect(self.slide)
 
+        self._hover = 0.0 #* 0.0 = at rest, 1.0 = fully hovered
+        self.hover_animation = QPropertyAnimation(self, b"hover", self)
+        self.hover_animation.setDuration(HOVER_MS)
+        self.hover_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+
 
     def get_knob(self) -> float:
         return self._knob
@@ -37,6 +49,35 @@ class Switch(QCheckBox):
     knob = pyqtProperty(float, get_knob, set_knob)
 
 
+    def get_hover(self) -> float:
+        return self._hover
+
+
+    def set_hover(self, value: float) -> None:
+        self._hover = value
+        self.update()
+
+    hover = pyqtProperty(float, get_hover, set_hover)
+
+
+    def glide_hover(self, value: float) -> None:
+        self.hover_animation.stop()
+        self.hover_animation.setStartValue(self._hover)
+        self.hover_animation.setEndValue(value)
+        self.hover_animation.start()
+
+
+    def enterEvent(self, event) -> None:
+        if self.isEnabled():
+            self.glide_hover(1.0)
+        super().enterEvent(event)
+
+
+    def leaveEvent(self, event) -> None:
+        self.glide_hover(0.0)
+        super().leaveEvent(event)
+
+
     def slide(self, checked: bool) -> None:
         self.animation.stop()
         self.animation.setStartValue(self._knob)
@@ -44,10 +85,13 @@ class Switch(QCheckBox):
         self.animation.start()
 
 
-    #* No pointing hand over a switch that can't be flipped
+    #* No pointing hand, and no hover glow, on a switch that can't be flipped
     def changeEvent(self, event) -> None:
         if event.type() == QEvent.Type.EnabledChange:
             self.setCursor(Qt.CursorShape.PointingHandCursor if self.isEnabled() else Qt.CursorShape.ArrowCursor)
+            if not self.isEnabled():
+                self.hover_animation.stop()
+                self.set_hover(0.0)
         super().changeEvent(event)
 
 
@@ -63,10 +107,11 @@ class Switch(QCheckBox):
 
         rect = QRectF(self.rect())
         radius = rect.height() / 2
-        painter.setBrush(self.active_color if self.isChecked() else self.bg_color)
+        glow = HOVER_LIGHTEN * self._hover
+        painter.setBrush(lighten(self.active_color if self.isChecked() else self.bg_color, glow))
         painter.drawRoundedRect(rect, radius, radius)
 
         diameter = rect.height() - 2 * KNOB_MARGIN
         travel = rect.width() - diameter - 2 * KNOB_MARGIN
-        painter.setBrush(self.circle_color)
+        painter.setBrush(lighten(self.circle_color, glow))
         painter.drawEllipse(QRectF(KNOB_MARGIN + self._knob * travel, KNOB_MARGIN, diameter, diameter))

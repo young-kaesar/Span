@@ -141,7 +141,7 @@ QPushButton#btn-preset {
 }
 
 QPushButton#btn-preset:hover {
-    color: #C9C9DB;
+    color: #E2E2EE;
 }
 
 QPushButton#btn-preset:pressed {

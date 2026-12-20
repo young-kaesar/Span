@@ -3,6 +3,7 @@ from preferences import Preferences
 from notifier import send_notification
 from alarm_audio import AlarmPlayer
 from background_audio import BackgroundPlayer
+from hover_glow import HoverGlow
 from time_entry import DigitSlot, TimeEntry, to_digits, total_seconds, MAX_SECONDS
 from config import ICONS, PRESET_SLOTS, preset_time_key, preset_label_key
 
@@ -152,6 +153,10 @@ class TimerPage(QWidget):
         self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel_btn.setIconSize(QSize(34, 34))
         self.cancel_btn.setDisabled(True)
+
+        #* After their icons and sizes are set: the glow takes those as the resting look
+        self.start_and_pause_glow = HoverGlow(self.start_and_pause_btn)
+        self.cancel_glow = HoverGlow(self.cancel_btn)
 
         buttons_layout = QGridLayout()
         buttons_layout.setColumnStretch(0, 1)
@@ -395,7 +400,7 @@ class TimerPage(QWidget):
         self.resume_ms = max(self.timer.remainingTime(), 0)
         self.timer.stop()
         self.set_digits_dim(True)
-        self.start_and_pause_btn.setIcon(self.start_icon)
+        self.start_and_pause_glow.set_icon(self.start_icon)
 
 
     #* Enter in the fields starts or resumes, but unlike the start button it never pauses
@@ -435,7 +440,7 @@ class TimerPage(QWidget):
         self.set_digits_dim(False)
         self.background_noise.player.play()
         self.set_fields_read_only(True)
-        self.start_and_pause_btn.setIcon(self.pause_icon)
+        self.start_and_pause_glow.set_icon(self.pause_icon)
         self.cancel_btn.setEnabled(True)
 
 
@@ -451,7 +456,7 @@ class TimerPage(QWidget):
         for field in self.digits_fields:
             field.clear()
         self.set_fields_read_only(False)
-        self.start_and_pause_btn.setIcon(self.start_icon)
+        self.start_and_pause_glow.set_icon(self.start_icon)
         self.cancel_btn.setDisabled(True)
         self.seconds_field.setFocus()
 
