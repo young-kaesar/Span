@@ -48,12 +48,15 @@ class FramelessDialog(QDialog):
 
 #> ―――――――――――――――――――――――――――――― SOUND CHOICE DIALOGS ――――――――――――――――――――――――――――――
 
+SOUND_DIALOG_MIN_WIDTH = 385
+
 class SoundChoiceDialog(FramelessDialog):
     """One radio button per sound. Picking one saves it under pref_key and plays a preview"""
 
     def __init__(self, parent: QWidget, prefs: Preferences, pref_key: str, sounds: dict,
                  keys: list[str], player: AlarmPlayer | BackgroundPlayer, default_key: str | None = None):
-        super().__init__(parent, prefs, width=385, height=425) #! temp values
+        #* Sized to its content by the subclasses (fit_to_content) once they've added everything
+        super().__init__(parent, prefs)
         self.pref_key = pref_key
         self.player = player
 
@@ -61,7 +64,7 @@ class SoundChoiceDialog(FramelessDialog):
         self.radio_buttons: dict[str, QRadioButton] = {}
 
         btn_group_layout = QVBoxLayout()
-        btn_group_layout.setContentsMargins(24, 16, 24, 16)
+        btn_group_layout.setContentsMargins(24, 10, 24, 16)
         btn_group_layout.setSpacing(8)
         for key in keys:
             btn = QRadioButton(helpers.sound_label(key, sounds, NO_SOUND, default_key=default_key))
@@ -102,6 +105,9 @@ class ChooseAlarmSoundDialog(SoundChoiceDialog):
             player=AlarmPlayer(sound_key=""),
             default_key=DEFAULT_PREFERENCES["alarm_sound"],
         )
+        #* A little extra room at the bottom, like the background dialog has under its slider
+        self.main_layout.addSpacing(10)
+        self.fit_to_content(min_width=SOUND_DIALOG_MIN_WIDTH)
 
 
     def stop_preview(self) -> None:
@@ -125,7 +131,7 @@ class ChooseBackgroundSoundDialog(SoundChoiceDialog):
         self.volume_slider.setValue(self.prefs.get(key="user_volume"))
 
         slider_layout = QHBoxLayout()
-        slider_layout.setContentsMargins(24, 0, 24, 20)
+        slider_layout.setContentsMargins(24, 10, 24, 30)
         slider_layout.setSpacing(12)
         slider_layout.addWidget(self.volume_icon)
         slider_layout.addWidget(self.volume_slider)
@@ -134,6 +140,7 @@ class ChooseBackgroundSoundDialog(SoundChoiceDialog):
         self.volume_slider.valueChanged.connect(lambda value: self.prefs.set(key="user_volume", value=value))
         self.volume_slider.valueChanged.connect(self.update_volume_icon)
         self.update_volume_icon(self.volume_slider.value())
+        self.fit_to_content(min_width=SOUND_DIALOG_MIN_WIDTH)
 
 
     #* Even if "play only when timer is on" is False, the preview should stop

@@ -3,15 +3,14 @@ from preferences import Preferences
 from notifier import send_notification
 from alarm_audio import AlarmPlayer
 from background_audio import BackgroundPlayer
-from style import PLACEHOLDER_COLOR
-from time_entry import TimeEntry, to_digits, total_seconds, MAX_SECONDS
+from time_entry import DigitSlot, TimeEntry, to_digits, total_seconds, MAX_SECONDS
 from config import ICONS, PRESET_SLOTS, preset_time_key, preset_label_key
 
 from PyQt6.QtMultimedia import QMediaPlayer
-from PyQt6.QtGui import QIcon, QPalette, QColor, QShortcut, QKeySequence
-from PyQt6.QtCore import QTime, QTimer, pyqtSignal, Qt, QSize
+from PyQt6.QtGui import QIcon, QShortcut, QKeySequence
+from PyQt6.QtCore import QTime, QTimer, pyqtSignal, Qt, QSize, QPropertyAnimation, QEasingCurve
 from PyQt6.QtWidgets import (
-    QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushButton, QLabel,
+    QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel,
     QSystemTrayIcon, QGraphicsOpacityEffect, QGridLayout
     )
 
@@ -20,9 +19,14 @@ TICK_MS = 1000
 MIDNIGHT = QTime(0, 0, 0)
 PRESET_LABEL_MAX_CHARS = 20
 PRESET_BTN_SIZE = (128, 52)
-#* With the 40px title bar this makes the window's minimum a 392x392 square (presets off).
+#* With the 40px title bar this makes the window's minimum a 380x380 square (presets off).
 #* The extra height over what the widgets need goes to the stretches, keeping the clock centered
-MIN_HEIGHT = 352
+MIN_HEIGHT = 340
+PRESET_FADE_MS = 250
+CLOCK_HEIGHT = 104
+#* Room on each side of a slot's digits, and the colon's whole width: together they set the gaps
+DIGIT_SIDE_GAP = 2
+COLON_WIDTH = 22
 
 
 class TimerPage(QWidget):
@@ -47,9 +51,9 @@ class TimerPage(QWidget):
         self.start_icon = QIcon(str(ICONS["start_btn"]))
         self.pause_icon = QIcon(str(ICONS["pause_btn"]))
 
-        self.hours_field = QLineEdit(self)
-        self.minutes_field = QLineEdit(self)
-        self.seconds_field = QLineEdit(self)
+        self.hours_field = DigitSlot(self, side_gap=DIGIT_SIDE_GAP)
+        self.minutes_field = DigitSlot(self, side_gap=DIGIT_SIDE_GAP)
+        self.seconds_field = DigitSlot(self, side_gap=DIGIT_SIDE_GAP)
         self.digits_fields = [self.hours_field, self.minutes_field, self.seconds_field]
 
         self.colon = QLabel(self)
@@ -63,6 +67,16 @@ class TimerPage(QWidget):
         #* The buttons live in a container widget so they can be shown/hidden as one. Its height stays
         #* reserved while hidden, so the clock sits in the same, centered, spot with or without presets
         self.preset_buttons_container = QWidget()
+        self.presets_enabled = False
+        #* Presets fade in and out. The effect is only switched on while fading: at rest it would
+        #* needlessly render the buttons through an offscreen pixmap
+        self.presets_opacity = QGraphicsOpacityEffect(self.preset_buttons_container)
+        self.presets_opacity.setEnabled(False)
+        self.preset_buttons_container.setGraphicsEffect(self.presets_opacity)
+        self.presets_fade = QPropertyAnimation(self.presets_opacity, b"opacity", self)
+        self.presets_fade.setDuration(PRESET_FADE_MS)
+        self.presets_fade.setEasingCurve(QEasingCurve.Type.InOutQuad)
+        self.presets_fade.finished.connect(lambda: self.settle_presets(self.presets_fade.endValue() == 1.0))
         policy = self.preset_buttons_container.sizePolicy()
         policy.setRetainSizeWhenHidden(True)
         self.preset_buttons_container.setSizePolicy(policy)
@@ -87,24 +101,17 @@ class TimerPage(QWidget):
             preset_buttons_layout.addWidget(button)
         preset_buttons_layout.addStretch()
 
-        palette = self.hours_field.palette()
-        palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(PLACEHOLDER_COLOR))
-
         for field in self.digits_fields:
             field.setObjectName("digits-field")
-            field.setFixedSize(96, 104)
-            #* Not AlignCenter: Qt hides the placeholder of a focused, center aligned field, which left
-            #* the focused slot blank. "00" fills all but 4px of the field, so it still looks centered
-            field.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            field.setPlaceholderText("00")
-            field.setPalette(palette)
+            field.setFixedHeight(CLOCK_HEIGHT)
+            field.fit_width()
             field.textChanged.connect(self.update_clear_btn_state)
 
         colon_pixmap = helpers.icon_pixmap("colon", width=52)
         for colon in (self.colon, self.colon2):
             colon.setPixmap(colon_pixmap)
             colon.setObjectName("digits-colon")
-            colon.setFixedSize(28, 104)
+            colon.setFixedSize(COLON_WIDTH, CLOCK_HEIGHT)
             colon.setAlignment(Qt.AlignmentFlag.AlignCenter)
             opacity = QGraphicsOpacityEffect(colon)
             colon.setGraphicsEffect(opacity)
@@ -187,14 +194,51 @@ class TimerPage(QWidget):
             button.setText(f"{time}\n{label}")
 
 
+    #* Called when the "show presets" preference changes
     def set_presets_visible(self, visible: bool) -> None:
-        #* The buttons are hidden too, otherwise the reserved strip would still demand their width
+        self.presets_enabled = visible
+        if visible:
+            self.set_preset_buttons_shown(True)
+        self.refresh_presets_visibility()
+
+
+    #* The buttons are hidden too when presets are off, otherwise the reserved strip would still
+    #* demand their width
+    def set_preset_buttons_shown(self, shown: bool) -> None:
         for button in self.preset_buttons.values():
-            button.setVisible(visible)
+            button.setVisible(shown)
         #* Applies that now instead of on the next event loop pass, so the window's minimum
         #* size reflects it right away (it matters before the window is first shown)
         self.preset_buttons_container.layout().activate()
-        self.preset_buttons_container.setVisible(visible)
+
+
+    #* Presets are out of the way while a countdown exists, running or paused. They come back once it's
+    #* cleared or finished. Only the container hides, so the window keeps its size and the clock its place
+    def refresh_presets_visibility(self) -> None:
+        show = self.presets_enabled and not self.time.isValid()
+        container = self.preset_buttons_container
+        self.presets_fade.stop()
+
+        #* Nothing to watch fade: the page isn't on screen, or the presets are already gone
+        if not self.isVisible() or (not show and container.isHidden()):
+            self.settle_presets(show)
+            return
+
+        if show and container.isHidden():
+            self.presets_opacity.setOpacity(0.0)
+            container.show()
+        self.presets_opacity.setEnabled(True)
+        self.presets_fade.setStartValue(self.presets_opacity.opacity())
+        self.presets_fade.setEndValue(1.0 if show else 0.0)
+        self.presets_fade.start()
+
+
+    def settle_presets(self, show: bool) -> None:
+        self.presets_opacity.setEnabled(False)
+        self.presets_opacity.setOpacity(1.0)
+        self.preset_buttons_container.setVisible(show)
+        if not self.presets_enabled:
+            self.set_preset_buttons_shown(False)
 
 
     def start_from_preset(self, time: str) -> None:
@@ -348,6 +392,7 @@ class TimerPage(QWidget):
             self.show_time(self.time)
             #* Stores the last session used, so it can be repeated if wanted
             self.last_time = self.time
+            self.refresh_presets_visibility()
 
         self.timer.start(self.resume_ms)
         self.set_digits_dim(False)
@@ -363,6 +408,7 @@ class TimerPage(QWidget):
         self.clear_field_error()
         self.pause_background_noise_if_timer_only()
         self.time = QTime()
+        self.refresh_presets_visibility()
         self.resume_ms = TICK_MS
         self.timer.setInterval(TICK_MS)
         for field in self.digits_fields:

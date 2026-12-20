@@ -1,19 +1,18 @@
 import pytest
 from PyQt6.QtCore import QSettings, QTime, Qt
-from PyQt6.QtGui import QValidator
+from PyQt6.QtWidgets import QApplication
 
-import helpers
 from config import DEFAULT_PREFERENCES, PRESET_TIME_PATTERN
 from main import Base
 from tests.conftest import (
-    make_base, set_timer_fields, get_timer_fields, press_start_btn, turn_preset_switch_on
+    press_preferences_close_btn, make_base, set_timer_fields, get_timer_fields, press_start_btn, turn_preset_switch_on
 )
 
 
 def commit_time(base, n: int, text: str) -> None:
     field = base.preferences_dialog.preset_time_fields[n]
     field.setText(text)
-    field.editingFinished.emit()
+    field.committed.emit()
 
 
 def click_preset_btn(base, n: int) -> None:
@@ -26,53 +25,12 @@ def test_default_preset_times_are_valid(n):
 
 
 @pytest.mark.parametrize(
-    "text, expected",
-    [
-        ("03:00:00", "03:00:00"),
-        ("3", "03:00:00"),
-        ("3:30", "03:30:00"),
-        ("3:5:0", "03:05:00"),
-        ("03", "03:00:00"),
-        ("23:59:59", "23:59:59"),
-        ("00:00:00", None),
-        ("", None),
-        (":", None),
-        ("24:00:00", None),
-        ("03:60:00", None),
-        ("1:2:3:4", None),
-        ("ab:cd", None),
-        ("٣:٠٠", None),
-    ]
-)
-def test_normalize_time(text, expected):
-    assert helpers.normalize_time(text) == expected
-
-
-@pytest.mark.parametrize(
-    "typed, state",
-    [
-        ("03:30:00", QValidator.State.Acceptable),
-        ("3:5:0", QValidator.State.Acceptable),
-        ("03:", QValidator.State.Intermediate),
-        ("24:00:00", QValidator.State.Invalid),
-        ("03:60:00", QValidator.State.Invalid),
-        ("03:30:000", QValidator.State.Invalid),
-        ("ab", QValidator.State.Invalid),
-    ]
-)
-def test_preset_time_validator(base, typed, state):
-    field = base.preferences_dialog.preset_time_fields[1]
-    assert field.validator().validate(typed, len(typed))[0] == state
-
-
-@pytest.mark.parametrize(
     "typed, saved",
     [
         ("02:30:00", "02:30:00"),
-        ("3", "03:00:00"),
-        ("3:30", "03:30:00"),
-        ("00:00:00", "00:30:00"), #* When rejected, fallbacks to default (in this case the first preset)
-        ("", "00:30:00"),
+        ("00:00:90", "00:01:30"), #* Overflow allowed while typing gets normalized when saved
+        ("00:90:00", "01:30:00"),
+        ("00:00:00", "00:30:00"), #* When emptied, it goes back to the saved time (in this case the default)
     ]
 )
 def test_committing_a_preset_time(base, typed, saved):
@@ -82,45 +40,97 @@ def test_committing_a_preset_time(base, typed, saved):
     assert base.preferences_dialog.preset_time_fields[1].text() == saved
 
 
-def focus_preset_time_field(qtbot, base, n: int = 1):
+def focus_preset_time_field(qtbot, base, n: int = 1, slot: int = 2):
     base.show()
     turn_preset_switch_on(base)
     dialog = base.preferences_dialog
     dialog.open()
     dialog.activateWindow()
     qtbot.waitUntil(dialog.isActiveWindow, timeout=1000)
-    field = base.preferences_dialog.preset_time_fields[n]
-    field.setFocus()
-    qtbot.waitUntil(field.hasFocus, timeout=1000)
+    field = dialog.preset_time_fields[n]
+    field.slots[slot].setFocus()
+    qtbot.waitUntil(field.slots[slot].hasFocus, timeout=1000)
     return field
 
 
-@pytest.mark.parametrize(
-    "typed, saved",
-    [
-        ("02:15", "02:15:00"),
-        ("02:", "02:00:00"),
-        ("2", "02:00:00"),
-    ]
-)
-def test_leaving_a_typed_field_completes_it(qtbot, base, typed, saved):
+def type_keys(qtbot, keys) -> None:
+    for key in keys:
+        qtbot.keyClick(QApplication.focusWidget(), key)
+
+
+def test_preset_time_digits_shift_in_like_the_timer_clock(qtbot, base):
     field = focus_preset_time_field(qtbot, base)
-    field.selectAll()
-    qtbot.keyClicks(field, typed)
-    field.clearFocus()
-    assert base.prefs.get("preset_time_01") == saved
-    assert field.text() == saved
+    for _ in range(4):
+        qtbot.keyClick(field.slots[2], Qt.Key.Key_Backspace)
+    assert field.text() == "00:00:00"
+
+    type_keys(qtbot, "4500")
+    assert field.text() == "00:45:00"
+    assert [slot.text() for slot in field.slots] == ["", "45", "00"]
 
 
-def test_leaving_an_emptied_field_restores_the_restores_the_saved_time(qtbot, base):
+def test_preset_time_colons_cannot_be_erased(qtbot, base):
+    #* Backspace slides digits back out instead of deleting characters
     field = focus_preset_time_field(qtbot, base)
-    field.selectAll()
-    qtbot.keyClick(field, Qt.Key.Key_Backspace)
+    qtbot.keyClick(field.slots[2], Qt.Key.Key_Backspace)
+    assert field.text() == "00:03:00"
+    qtbot.keyClick(field.slots[2], Qt.Key.Key_Backspace)
+    assert field.text() == "00:00:30"
 
-    assert field.text() == ""
-    field.clearFocus()
+
+def test_preset_time_arrows_move_between_slots(qtbot, base):
+    field = focus_preset_time_field(qtbot, base)
+    qtbot.keyClick(field.slots[2], Qt.Key.Key_Left)
+    qtbot.waitUntil(field.slots[1].hasFocus, timeout=1000)
+    qtbot.keyClick(field.slots[1], Qt.Key.Key_Left)
+    qtbot.waitUntil(field.slots[0].hasFocus, timeout=1000)
+    qtbot.keyClick(field.slots[0], "2")
+    assert field.text() == "02:30:00"
+
+
+def test_moving_between_slots_does_not_save_but_leaving_does(qtbot, base):
+    field = focus_preset_time_field(qtbot, base)
+    type_keys(qtbot, "1")
+    qtbot.keyClick(field.slots[2], Qt.Key.Key_Left)
+    qtbot.waitUntil(field.slots[1].hasFocus, timeout=1000)
+    assert base.prefs.get("preset_time_01") == "00:30:00"
+
+    base.preferences_dialog.preset_time_labels[1].setFocus()
+    qtbot.waitUntil(lambda: not field.slots[1].hasFocus(), timeout=1000)
+    assert base.prefs.get("preset_time_01") == "03:00:01"
+
+
+def test_enter_saves_a_preset_time(qtbot, base):
+    field = focus_preset_time_field(qtbot, base)
+    type_keys(qtbot, "9")
+    qtbot.keyClick(field.slots[2], Qt.Key.Key_Return)
+    assert base.prefs.get("preset_time_01") == "03:00:09"
+    assert field.slots[2].hasFocus()
+
+
+def test_a_digit_reaching_24h_is_refused(qtbot, base):
+    field = focus_preset_time_field(qtbot, base)
+    type_keys(qtbot, "90") #* 03:00:09, then 30:00:90 would be over 24h
+    assert field.text() == "03:00:09"
+
+
+def test_leaving_an_emptied_field_restores_the_saved_time(qtbot, base):
+    field = focus_preset_time_field(qtbot, base)
+    for _ in range(6):
+        qtbot.keyClick(field.slots[2], Qt.Key.Key_Backspace)
+    assert all(slot.text() == "" for slot in field.slots)
+
+    field.slots[2].clearFocus()
     assert field.text() == "00:30:00"
     assert base.prefs.get("preset_time_01") == "00:30:00"
+
+
+def test_read_only_preset_time_refuses_typing(qtbot, base):
+    field = focus_preset_time_field(qtbot, base)
+    base.preferences_dialog.show_presets_switch.setChecked(False)
+    qtbot.keyClick(field.slots[2], "5")
+    qtbot.keyClick(field.slots[2], Qt.Key.Key_Backspace)
+    assert field.text() == "00:30:00"
 
 
 def test_prefs_refuses_to_save_a_bad_time(base):
@@ -188,10 +198,22 @@ def test_a_corrupt_saved_preset_falls_back_to_the_default(qtbot, settings_path):
 
 def test_edited_preset_survive_a_restart(qtbot, settings_path):
     first = make_base(qtbot, settings_path)
-    commit_time(base=first, n=3, text="4:45")
+    commit_time(base=first, n=3, text="04:45:00")
     first.settings.sync()
 
     #* Opening again using the same settings
     second = make_base(qtbot, settings_path)
     assert second.preferences_dialog.preset_time_fields[3].text() == "04:45:00"
     assert second.timer_page.preset_buttons[3].text().startswith("04:45:00")
+
+def test_escape_in_a_preset_time_closes_the_dialog(qtbot, base):
+    field = focus_preset_time_field(qtbot, base)
+    qtbot.keyClick(field.slots[2], Qt.Key.Key_Escape)
+    assert not base.preferences_dialog.isVisible()
+
+
+def test_closing_the_dialog_saves_a_typed_preset_time(qtbot, base):
+    field = focus_preset_time_field(qtbot, base)
+    type_keys(qtbot, "5")
+    press_preferences_close_btn(qtbot, base)
+    assert base.prefs.get("preset_time_01") == "03:00:05"

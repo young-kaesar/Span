@@ -34,9 +34,6 @@ DEFAULT_PREFERENCES = {
 
 PRESET_TIME_PATTERN = re.compile(r"(?!00:00:00)([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]")
 
-#* This is what the preset fields accepts
-PRESET_TIME_TYPING_REGEX = r"^([01]?[0-9]|2[0-3])(:[0-5]?[0-9]){0,2}$"
-
 PRESET_SLOTS = (1, 2, 3)
 
 

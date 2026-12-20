@@ -58,3 +58,13 @@ def test_clock_stays_in_place_whether_presets_show_or_not(qtbot, base):
     qtbot.wait(50)
     on_y = clock.mapTo(base, clock.rect().topLeft()).y()
     assert off_y == on_y
+
+
+def test_preset_fields_dim_like_other_inactive_options(base):
+    dialog = base.preferences_dialog
+    #* Presets are off by default
+    assert dialog.preset_fields_dim.isEnabled()
+    turn_preset_switch_on(base)
+    assert not dialog.preset_fields_dim.isEnabled()
+    #* One dim level for every option waiting on another one
+    assert dialog.preset_fields_dim.opacity() == dialog.play_only_dim.opacity()

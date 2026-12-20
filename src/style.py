@@ -3,6 +3,9 @@
 WINDOW_BG_COLOR = "#13131c"
 WINDOW_RADIUS = 20
 PLACEHOLDER_COLOR = "#55556E"
+#* Opacity of preferences that only matter once something else is switched on or picked
+#* (preset fields while presets are off, background noise options while it's "None")
+DIM_OPACITY = 0.22
 SWITCH_COLORS = {
     "bg_color": "#2A2A40",
     "circle_color": "#f0f6ff",
@@ -133,15 +136,15 @@ QPushButton#btn-cancel:disabled {
 
 QPushButton#btn-preset {
     background-color: #13131c;
-    border: 1px solid transparent;
+    border: none;
     border-radius: 10px;
-    color: #C9C9DB;
+    /* #C9C9DB faded: the presets stay in the background until pointed at */
+    color: rgba(201, 201, 219, 0.45);
     font-size: 12px;
 }
 
 QPushButton#btn-preset:hover {
-    border-color: #4a89d9;
-    color: #f0f6ff;
+    color: #C9C9DB;
 }
 
 QPushButton#btn-preset:pressed {
@@ -165,24 +168,43 @@ QLabel#tooltip-icon {
 QLineEdit#pref-field {
     background-color: transparent;
     border: none;
-    border-bottom: 2px solid #1d1d2a;
+    border-bottom: 1px solid #1d1d2a;
     padding: 5px 8px;
     color: #f0f6ff;
     selection-background-color: #4a89d9;
 }
 
-QLineEdit#pref-field:focus {
+/* Read-only fields are dimmed as a group (DIM_OPACITY) and never light up */
+QLineEdit#pref-field[readOnly="false"]:focus {
     border-color: #4a89d9;
 }
 
-QLineEdit#pref-field[readOnly="true"] {
-    color: #1d1d2a;
-    border-color: #13131c;
+/* Preset times: 3 slots and 2 colons sharing one underline, drawn by their container */
+
+QWidget#time-edit {
+    background-color: transparent;
+    border: none;
+    border-bottom: 1px solid #1d1d2a;
 }
 
-QLineEdit#pref-field[readOnly="false"] {
+QWidget#time-edit[focused="true"] {
+    border-bottom-color: #4a89d9;
+}
+
+QWidget#time-edit[readOnly="true"] {
+    border-bottom-color: #1d1d2a;
+}
+
+QLineEdit#time-edit-slot {
+    background-color: transparent;
+    border: none;
+    padding: 0;
     color: #f0f6ff;
-    border-color: #1d1d2a;
+    selection-background-color: #4a89d9;
+}
+
+QLabel#time-edit-colon {
+    color: #f0f6ff;
 }
 
 QPushButton#btn-action {
@@ -235,8 +257,18 @@ QComboBox QAbstractItemView {
     border-radius: 6px;
     padding: 4px;
     outline: none;
-    selection-background-color: #4a89d9;
-    selection-color: #f0f6ff;
+}
+
+QComboBox QAbstractItemView::item {
+    border: none;
+    border-radius: 4px;
+    padding: 6px 8px;
+    color: #f0f6ff;
+}
+
+/* The item under the cursor is also the selected one while the list is open */
+QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selected {
+    background-color: #26263C;
 }
 
 /* ---------- DIALOGS ---------- */

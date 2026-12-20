@@ -1,8 +1,8 @@
-import re
-from PyQt6.QtCore import QTime, Qt
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QGraphicsOpacityEffect
 from PyQt6.QtGui import QColor, QPainter, QPixmap
 from config import ICONS
-from style import WINDOW_BG_COLOR, WINDOW_RADIUS
+from style import WINDOW_BG_COLOR, WINDOW_RADIUS, DIM_OPACITY
 
 
 def sound_label(key: str, sounds: dict, no_sound: str, default_key: str | None = None) -> str:
@@ -28,16 +28,11 @@ def icon_pixmap(icon_key: str, width: int) -> QPixmap:
     return QPixmap(str(ICONS[icon_key])).scaledToWidth(width, Qt.TransformationMode.SmoothTransformation)
 
 
-#* This helper function is to fix non proper fields when saving preset times
-#* "3" -> "03:00:00" or "3:5:0" -> "03:05:00"
-#* and it returns None for when it's not a valid time under 24 hrs or 00:00:00
-def normalize_time(text: str) -> str | None:
-    parts = text.strip().split(":")
-    if len(parts) > 3 or not all(re.fullmatch(r"[0-9]{0,2}", part) for part in parts):
-        return None
-
-    h, m, s = (int(part or 0) for part in parts + ["0"] * (3 - len(parts)))
-    time = QTime(h, m, s)
-    if not time.isValid() or time == QTime(0, 0, 0):
-        return None
-    return time.toString("HH:mm:ss")
+#* Dims a group of controls that only matter once something else is on. Toggle it with setEnabled:
+#* it's off at rest, where it would needlessly render the widget through an offscreen pixmap
+def make_dim_effect(widget) -> QGraphicsOpacityEffect:
+    effect = QGraphicsOpacityEffect(widget)
+    effect.setOpacity(DIM_OPACITY)
+    effect.setEnabled(False)
+    widget.setGraphicsEffect(effect)
+    return effect

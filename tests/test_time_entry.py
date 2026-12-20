@@ -1,8 +1,10 @@
 import pytest
 from PyQt6.QtCore import Qt, QTime
+from PyQt6.QtGui import QColor, QPalette
 
+from style import PLACEHOLDER_COLOR
 from time_entry import shift_in, shift_out, to_digits, to_texts, total_seconds
-from tests.conftest import get_timer_fields, set_timer_fields, press_start_btn
+from tests.conftest import get_timer_fields, set_timer_fields, press_start_btn, turn_preset_switch_on
 
 SECONDS, MINUTES, HOURS = 2, 1, 0
 
@@ -171,3 +173,40 @@ def test_enter_never_pauses_but_resumes(qtbot, base):
     press_start_btn(qtbot, base) #* Pause with the button
     qtbot.keyClick(seconds, Qt.Key.Key_Return)
     assert base.timer_page.timer.isActive()
+
+
+#> ――――――――――――――― Drawing of empty slots ―――――――――――――――
+
+def ink_bounds(widget) -> tuple[int, int, int, int]:
+    """Left, top, right, bottom of everything drawn that isn't the background"""
+    image = widget.grab().toImage()
+    background = image.pixel(0, 0)
+    xs, ys = [], []
+    for y in range(image.height()):
+        for x in range(image.width()):
+            if image.pixel(x, y) != background:
+                xs.append(x)
+                ys.append(y)
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+@pytest.mark.parametrize("slot_of", (
+    lambda base: base.timer_page.minutes_field,
+    lambda base: base.preferences_dialog.preset_time_fields[1].slots[1],
+))
+def test_an_empty_slot_draws_its_00_where_real_digits_go(base, slot_of):
+    #* So the gaps around the colons don't change with a slot being empty or not
+    slot = slot_of(base)
+    slot.setText("")
+    empty = ink_bounds(slot)
+    slot.setText("00")
+    assert ink_bounds(slot) == empty
+
+
+def test_preset_times_show_no_gray_00_while_presets_are_off(base):
+    field = base.preferences_dialog.preset_time_fields[1]
+    text_color = field.slots[0].palette().color(QPalette.ColorRole.Text)
+    #* Off by default: the whole row is dimmed, so the empty hours look like the digits beside them
+    assert field.slots[0].empty_color == text_color
+    turn_preset_switch_on(base)
+    assert field.slots[0].empty_color == QColor(PLACEHOLDER_COLOR)

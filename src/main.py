@@ -10,13 +10,10 @@ from preferences_dialog import PreferencesDialog
 from config import TEMP_LOCK_DIR, INSTANCE_SOCKET_NAME, ICONS
 
 from PyQt6.QtGui import QIcon
-from PyQt6.QtCore import QSettings, QStandardPaths, QCoreApplication, Qt, QLockFile, QSize, QByteArray
-from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QStackedWidget, QSystemTrayIcon, QMenu
+from PyQt6.QtCore import QSettings, QStandardPaths, QCoreApplication, Qt, QLockFile, QSize, QByteArray, QEvent
+from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QStackedWidget, QSystemTrayIcon, QMenu, QDialog
 
 
-
-#TODO TIMER PAGE PRESET SHOULD BE INVISIBLE DURING AN CONSTRUCTED TIME (NOT NECESSARILY ACTIVE)
-#TODO FIX GAP AT THE TOP OF THE ALARM AND BACKGROUND DIALOG
 
 #TODO MAKE THE LOGO AND REPLACE THE TEMP ICON
 #TODO MAKE THE TOOLTIP ICON SLIGHTLY CLOSER TO THE LABEL ON PREF PAGE
@@ -188,7 +185,7 @@ class Base(QWidget):
             self.timer_page.update_alarm_sound()
 
         elif key == "background_noise":
-            self.preferences_dialog.refresh_background_noise_btn()
+            self.preferences_dialog.refresh_background_noise_controls()
             self.timer_page.updated_background_noise_sound()
         elif key == "play_only_when_timer_on":
             self.timer_page.background_noise_constantly_decision(only_with_timer=value)
@@ -204,7 +201,7 @@ class Base(QWidget):
     def closeEvent(self, event) -> None:
         if self.tray_icon.isVisible():
             event.ignore()
-            self.hide()
+            self.hide_to_tray()
             return
         self.timer_page.background_noise.player.stop()
         super().closeEvent(event)
@@ -216,7 +213,10 @@ class Base(QWidget):
         self.tray_icon.setToolTip("Span")
 
         self.tray_menu = QMenu()
-        self.tray_menu.addAction("Show").triggered.connect(self.reveal)
+        #* "Show" or "Minimize to tray", whichever the window's state calls for
+        self.tray_window_action = self.tray_menu.addAction("Show")
+        self.tray_window_action.triggered.connect(self.toggle_from_tray)
+        self.tray_menu.aboutToShow.connect(self.refresh_tray_window_action)
         self.tray_menu.addSeparator()
         self.tray_menu.addAction("Quit").triggered.connect(self.quit_app)
 
@@ -239,10 +239,49 @@ class Base(QWidget):
     #* When left clicking the tray icon
     def on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason == QSystemTrayIcon.ActivationReason.Trigger:
-            if self.isVisible() and not self.isMinimized():
-                self.hide()
-            else:
-                self.reveal()
+            self.toggle_from_tray()
+
+
+    def is_on_screen(self) -> bool:
+        return self.isVisible() and not self.isMinimized()
+
+
+    def toggle_from_tray(self) -> None:
+        if self.is_on_screen():
+            self.hide_to_tray()
+        else:
+            self.reveal()
+
+
+    #* The whole app goes to the tray: a dialog left open (Preferences, or one opened from it)
+    #* would otherwise stay on screen without its window. Innermost first, so nested ones close cleanly
+    def hide_to_tray(self) -> None:
+        for dialog in reversed(self.findChildren(QDialog)):
+            if dialog.isVisible():
+                dialog.close()
+        self.hide()
+
+
+    def refresh_tray_window_action(self) -> None:
+        self.tray_window_action.setText("Minimize to tray" if self.is_on_screen() else "Show")
+
+
+    #* Kept current on every change, not only when the menu opens: some trays (DBus menus on Linux)
+    #* build their copy of the menu ahead of time
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.refresh_tray_window_action()
+
+
+    def hideEvent(self, event) -> None:
+        super().hideEvent(event)
+        self.refresh_tray_window_action()
+
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            self.refresh_tray_window_action()
 
 
     def quit_app(self) -> None:

@@ -1,30 +1,21 @@
 import helpers
 from preferences import Preferences
 from dialogs import FramelessDialog, ChooseAlarmSoundDialog, ChooseBackgroundSoundDialog, ResetToDefaultConfirmationDialog
+from switch import Switch
+from time_entry import TimeEdit, to_time_text
 from style import SWITCH_COLORS
-from config import (
-    PRESET_TIME_TYPING_REGEX, WARNING_OPTIONS, ALARM_SOUNDS, BACKGROUND_SOUNDS, NO_SOUND,
-    PRESET_SLOTS, preset_time_key, preset_label_key
-    )
+from config import WARNING_OPTIONS, ALARM_SOUNDS, BACKGROUND_SOUNDS, NO_SOUND, PRESET_SLOTS, preset_time_key, preset_label_key
 
-from PyQt6_SwitchControl import SwitchControl
-from PyQt6.QtGui import QRegularExpressionValidator
-from PyQt6.QtCore import QRegularExpression, pyqtSignal, Qt, QEasingCurve
-from PyQt6.QtWidgets import QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QComboBox
-
-
-class PresetTimeValidator(QRegularExpressionValidator):
-    def __init__(self, fallback):
-        super().__init__(QRegularExpression(PRESET_TIME_TYPING_REGEX))
-        self.fallback = fallback
-
-
-    def fixup(self, text: str) -> str:
-        return helpers.normalize_time(text) or self.fallback()
+from PyQt6.QtCore import pyqtSignal, Qt
+from PyQt6.QtWidgets import QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QComboBox, QStyledItemDelegate
 
 
 #* Same width the preferences had as a page, so rows keep their breathing room
 PREFERENCES_MIN_WIDTH = 520
+PREF_FIELD_WIDTH = 150
+PRESET_SLOT_SIDE_GAP = 1
+SUB_OPTION_INDENT = 20
+ICON_SPACING = 2
 
 
 class PreferencesDialog(FramelessDialog):
@@ -33,23 +24,28 @@ class PreferencesDialog(FramelessDialog):
     def __init__(self, parent: QWidget, prefs: Preferences):
         super().__init__(parent, prefs)
 
-        self.switches: dict[str, SwitchControl] = {}
+        self.switches: dict[str, Switch] = {}
         self.combos: dict[str, QComboBox] = {}
 
         self.close_to_tray_switch = self.make_switch(key="close_to_tray")
 
         self.show_presets_switch = self.make_switch(key="show_presets")
-        self.preset_time_fields: dict[int, QLineEdit] = {n: self.make_preset_time_field(n) for n in PRESET_SLOTS}
+        self.preset_time_fields: dict[int, TimeEdit] = {n: self.make_preset_time_field(n) for n in PRESET_SLOTS}
         self.preset_time_labels: dict[int, QLineEdit] = {n: self.make_preset_label_field(n) for n in PRESET_SLOTS}
+        #* Dimmed and read-only while presets are off
+        self.preset_fields_row = self.make_preset_fields_row()
+        self.preset_fields_dim = helpers.make_dim_effect(self.preset_fields_row)
 
         self.warning_bfr_end = self.make_combo_box(key="warning_bfr_end", options=WARNING_OPTIONS)
 
         self.change_alarm_btn = self.make_action_button()
         self.background_noise_btn = self.make_action_button()
         self.refresh_change_alarm_btn()
-        self.refresh_background_noise_btn()
 
         self.play_only_when_timer_on = self.make_switch(key="play_only_when_timer_on")
+        #* Only matters with a background noise picked; dimmed and locked while it's "None"
+        self.play_only_row = QWidget()
+        self.play_only_dim = helpers.make_dim_effect(self.play_only_row)
 
         self.reset_prefs_btn = self.make_action_button("Reset to Default")
 
@@ -73,13 +69,18 @@ class PreferencesDialog(FramelessDialog):
         body_layout.setSpacing(16)
         body_layout.addLayout(self.row("When clicking the close button, minimize to tray", None, self.close_to_tray_switch))
         body_layout.addLayout(self.row("Add preset times to timer page", None, self.show_presets_switch))
-        body_layout.addLayout(self.preset_row())
+        body_layout.addWidget(self.preset_fields_row)
         body_layout.addLayout(self.row("Warning before end", self.make_info_icon("test 123"), self.warning_bfr_end))
         body_layout.addLayout(self.row("Alarm sound", None, self.change_alarm_btn))
         body_layout.addLayout(self.row("Background Noise", None, self.background_noise_btn))
-        body_layout.addLayout(self.row(
-            "Only play background noise as the timer is active", self.make_info_icon("test 456"), self.play_only_when_timer_on
-        ))
+        #* Indented under Background Noise, the option it belongs to
+        play_only_layout = self.row(
+            "Only play while the timer is running", self.make_info_icon("test 456"), self.play_only_when_timer_on,
+            indent=SUB_OPTION_INDENT,
+        )
+        play_only_layout.setContentsMargins(0, 0, 0, 0)
+        self.play_only_row.setLayout(play_only_layout)
+        body_layout.addWidget(self.play_only_row)
         body_layout.addSpacing(16)
         body_layout.addStretch()
 
@@ -90,27 +91,35 @@ class PreferencesDialog(FramelessDialog):
         body_layout.addLayout(reset_row)
 
         self.main_layout.addLayout(body_layout)
+        self.refresh_background_noise_controls()
         self.fit_to_content(min_width=PREFERENCES_MIN_WIDTH)
 
     #> ――――――――――――――― LAYOUT AND WIDGET FACTORIES ―――――――――――――――
 
     @staticmethod
-    def row(text: str | None, icon: QLabel | None, *widgets: QWidget) -> QHBoxLayout:
+    def row(text: str | None, icon: QLabel | None, *widgets: QWidget, indent: int = 0) -> QHBoxLayout:
         layout = QHBoxLayout()
+        layout.addSpacing(indent)
         if text:
             label = QLabel(text)
             label.setObjectName("pref-label")
-            layout.addWidget(label)
+            #* The info icon sits closer to its text than the row's usual spacing
+            text_and_icon = QHBoxLayout()
+            text_and_icon.setSpacing(ICON_SPACING)
+            text_and_icon.addWidget(label)
             if icon:
-                layout.addWidget(icon)
+                text_and_icon.addWidget(icon)
+            layout.addLayout(text_and_icon)
         layout.addStretch()
         for widget in widgets:
             layout.addWidget(widget)
         return layout
 
 
-    def preset_row(self) -> QHBoxLayout:
-        layout = QHBoxLayout()
+    def make_preset_fields_row(self) -> QWidget:
+        row = QWidget()
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
         for n in PRESET_SLOTS:
             column = QVBoxLayout()
@@ -119,7 +128,7 @@ class PreferencesDialog(FramelessDialog):
             column.addWidget(self.preset_time_labels[n])
             layout.addLayout(column)
         layout.addStretch()
-        return layout
+        return row
 
 
     def make_info_icon(self, tooltip: str) -> QLabel:
@@ -137,13 +146,8 @@ class PreferencesDialog(FramelessDialog):
         return button
 
 
-    def make_switch(self, key: str) -> SwitchControl:
-        switch = SwitchControl(
-            checked=self.prefs.get(key=key),
-            **SWITCH_COLORS,
-            animation_curve=QEasingCurve.Type.InOutCubic,
-            animation_duration=300,
-        )
+    def make_switch(self, key: str) -> Switch:
+        switch = Switch(checked=self.prefs.get(key=key), **SWITCH_COLORS)
         switch.toggled.connect(lambda checked: self.prefs.set(key=key, value=checked))
         self.switches[key] = switch
         return switch
@@ -153,6 +157,8 @@ class PreferencesDialog(FramelessDialog):
         combo = QComboBox()
         combo.setCursor(Qt.CursorShape.PointingHandCursor)
         combo.setFixedWidth(65)
+        #* The default list delegate draws items like a menu and ignores the stylesheet's ::item rules
+        combo.setItemDelegate(QStyledItemDelegate(combo))
 
         #* e.g. label="5 min" and value=5
         for label, value in options.items():
@@ -172,27 +178,26 @@ class PreferencesDialog(FramelessDialog):
     def make_pref_field(self, text: str) -> QLineEdit:
         field = QLineEdit(text)
         field.setObjectName("pref-field")
-        field.setFixedWidth(150)
+        field.setFixedWidth(PREF_FIELD_WIDTH)
         field.setAlignment(Qt.AlignmentFlag.AlignCenter)
         return field
 
     #> ――――――――――――――― PRESET TIMES ―――――――――――――――
 
-    def make_preset_time_field(self, n: int) -> QLineEdit:
-        key = preset_time_key(n)
-        field = self.make_pref_field(self.prefs.get(key=key))
-        field.setPlaceholderText("00:00:00")
-        field.setValidator(PresetTimeValidator(fallback=lambda: self.prefs.get(key=key)))
-        field.editingFinished.connect(lambda: self.save_preset_time(n))
+    #* Typed into like the timer page's clock: digits slide in from the right, colons stay put
+    def make_preset_time_field(self, n: int) -> TimeEdit:
+        field = TimeEdit(self.prefs.get(key=preset_time_key(n)), width=PREF_FIELD_WIDTH, slot_side_gap=PRESET_SLOT_SIDE_GAP)
+        field.committed.connect(lambda: self.save_preset_time(n))
         return field
 
 
-    #* Whenever one of the preset time fields is edited, this is called to save the settings
+    #* Called on Enter and when focus leaves the field. Overflow typed in is normalized
+    #* (00:00:90 -> 00:01:30); an emptied field goes back to the saved time
     def save_preset_time(self, n: int) -> None:
         key = preset_time_key(n)
         field = self.preset_time_fields[n]
-        #* This helps lazy editing like "3: 30" to become "03:30:00"
-        time = helpers.normalize_time(text=field.text()) or self.prefs.get(key=key)
+        seconds = field.seconds()
+        time = to_time_text(seconds) if seconds else self.prefs.get(key=key)
         field.setText(time)
         self.prefs.set(key=key, value=time)
 
@@ -215,9 +220,9 @@ class PreferencesDialog(FramelessDialog):
     def set_presets_editable(self, editable: bool) -> None:
         for field in (*self.preset_time_fields.values(), *self.preset_time_labels.values()):
             field.setReadOnly(not editable)
-            #* [readOnly="true"/"false"] QSS rules only re-evaluate after a re-polish;
-            #* this is what makes the gray <-> white swap dynamic
+            #* [readOnly=...] QSS rules (the focus underline) only re-evaluate after a re-polish
             helpers.refresh_style(field)
+        self.preset_fields_dim.setEnabled(not editable)
 
     #> ――――――――――――――― REFRESHING FROM SAVED PREFERENCES ―――――――――――――――
 
@@ -228,9 +233,7 @@ class PreferencesDialog(FramelessDialog):
 
     def refresh_controls(self) -> None:
         for key, switch in self.switches.items():
-            wanted: bool = self.prefs.get(key=key)
-            if switch.isChecked() != wanted:
-                switch.start_animation(wanted)
+            switch.setChecked(self.prefs.get(key=key))
 
         for key, combo in self.combos.items():
             self.select_combo_value(combo, key)
@@ -240,7 +243,7 @@ class PreferencesDialog(FramelessDialog):
             self.preset_time_labels[n].setText(self.prefs.get(key=preset_label_key(n)))
             self.preset_time_labels[n].setCursorPosition(0)
         self.refresh_change_alarm_btn()
-        self.refresh_background_noise_btn()
+        self.refresh_background_noise_controls()
         self.background_sound_dialog.volume_slider.setValue(self.prefs.get(key="user_volume"))
 
 
@@ -248,5 +251,11 @@ class PreferencesDialog(FramelessDialog):
         self.change_alarm_btn.setText(helpers.sound_label(self.prefs.get(key="alarm_sound"), ALARM_SOUNDS, NO_SOUND))
 
 
-    def refresh_background_noise_btn(self) -> None:
-        self.background_noise_btn.setText(helpers.sound_label(self.prefs.get(key="background_noise"), BACKGROUND_SOUNDS, NO_SOUND))
+    def refresh_background_noise_controls(self) -> None:
+        noise = self.prefs.get(key="background_noise")
+        self.background_noise_btn.setText(helpers.sound_label(noise, BACKGROUND_SOUNDS, NO_SOUND))
+        #* Like the preset fields while presets are off: the switch keeps its value, it just can't be
+        #* changed. The effect is only switched on while dimmed, so at rest the row renders directly
+        has_noise = noise != NO_SOUND
+        self.play_only_when_timer_on.setEnabled(has_noise)
+        self.play_only_dim.setEnabled(not has_noise)

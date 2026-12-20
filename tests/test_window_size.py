@@ -45,3 +45,8 @@ def test_unreadable_saved_size_falls_back_to_default(qtbot, settings_path):
 
     second_opening = make_base(qtbot, settings_path)
     assert second_opening.size() == DEFAULT_SIZE
+
+
+def test_minimum_window_is_square_without_presets(base):
+    minimum = base.minimumSizeHint()
+    assert minimum.width() == minimum.height()

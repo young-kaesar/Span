@@ -2,6 +2,7 @@ import pytest
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import Qt, QStandardPaths, QSettings
 from main import Base
+from style import STYLESHEET
 
 
 @pytest.fixture
@@ -23,6 +24,13 @@ def base(qtbot, settings_path):
 @pytest.fixture(autouse=True, scope="session")
 def isolate_app_data():
     QStandardPaths.setTestModeEnabled(True)
+
+
+#* Same look as main(): sizes like the clock's come from the stylesheet's fonts
+@pytest.fixture(autouse=True, scope="session")
+def app_style(qapp):
+    qapp.setStyle("Fusion")
+    qapp.setStyleSheet(STYLESHEET)
 
 
 @pytest.fixture(autouse=True)
