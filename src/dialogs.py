@@ -3,9 +3,10 @@ from preferences import Preferences
 from alarm_audio import AlarmPlayer
 from background_audio import BackgroundPlayer
 from title_bars import DialogTitleBar
-from config import ALARM_SOUNDS, BACKGROUND_SOUNDS, CHOICES, DEFAULT_PREFERENCES, NO_SOUND
+from config import ALARM_SOUNDS, BACKGROUND_SOUNDS, CHOICES, DEFAULT_PREFERENCES, ICONS, NO_SOUND
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QSize
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QWidget, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QRadioButton, QButtonGroup, QSlider
@@ -114,6 +115,15 @@ class ChooseAlarmSoundDialog(SoundChoiceDialog):
         self.player.stop_playing()
 
 
+#* Each icon covers the volumes up to its top one: muted at 0, then low, normal and high
+VOLUME_LEVELS = ((0, "volume_off"), (33, "volume_on_low"), (66, "volume_on_normal"), (100, "volume_on_high"))
+VOLUME_ICON_SIZE = QSize(20, 20)
+
+
+def volume_icon_key(volume: int) -> str:
+    return next(key for top, key in VOLUME_LEVELS if volume <= top)
+
+
 class ChooseBackgroundSoundDialog(SoundChoiceDialog):
     def __init__(self, parent: QWidget, prefs: Preferences):
         super().__init__(
@@ -124,7 +134,16 @@ class ChooseBackgroundSoundDialog(SoundChoiceDialog):
             player=BackgroundPlayer(sound_key="", prefs=prefs),
         )
 
-        self.volume_icon = QLabel(self)
+        self.volume_icons = {key: QIcon(str(ICONS[key])) for _top, key in VOLUME_LEVELS}
+        self.volume_btn = QPushButton(self)
+        self.volume_btn.setObjectName("btn-volume")
+        self.volume_btn.setFixedSize(VOLUME_ICON_SIZE)
+        self.volume_btn.setIconSize(VOLUME_ICON_SIZE)
+        self.volume_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        #* Enter in the dialog shouldn't toggle mute
+        self.volume_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.volume_btn.setAutoDefault(False)
+
         self.volume_slider = QSlider(Qt.Orientation.Horizontal, self)
         self.volume_slider.setCursor(Qt.CursorShape.PointingHandCursor)
         self.volume_slider.setRange(0, 100)
@@ -133,13 +152,18 @@ class ChooseBackgroundSoundDialog(SoundChoiceDialog):
         slider_layout = QHBoxLayout()
         slider_layout.setContentsMargins(24, 10, 24, 30)
         slider_layout.setSpacing(12)
-        slider_layout.addWidget(self.volume_icon)
+        slider_layout.addWidget(self.volume_btn)
         slider_layout.addWidget(self.volume_slider)
         self.main_layout.addLayout(slider_layout)
 
         self.volume_slider.valueChanged.connect(lambda value: self.prefs.set(key="user_volume", value=value))
         self.volume_slider.valueChanged.connect(self.update_volume_icon)
         self.update_volume_icon(self.volume_slider.value())
+
+        self.volume_before_mute = DEFAULT_PREFERENCES["user_volume"]
+        self.remember_volume()
+        self.volume_slider.sliderPressed.connect(self.remember_volume)
+        self.volume_btn.clicked.connect(self.toggle_mute)
         self.fit_to_content(min_width=SOUND_DIALOG_MIN_WIDTH)
 
 
@@ -150,7 +174,19 @@ class ChooseBackgroundSoundDialog(SoundChoiceDialog):
 
 
     def update_volume_icon(self, value: int) -> None:
-        self.volume_icon.setPixmap(helpers.icon_pixmap("volume_off" if value == 0 else "volume_on", width=20))
+        self.volume_btn.setIcon(self.volume_icons[volume_icon_key(value)])
+
+
+    #* Unmuting goes back to the last volume heard, whether it was muted by the icon or by dragging to 0
+    def remember_volume(self) -> None:
+        if self.volume_slider.value():
+            self.volume_before_mute = self.volume_slider.value()
+
+
+    def toggle_mute(self) -> None:
+        self.remember_volume()
+        muted = self.volume_slider.value() == 0
+        self.volume_slider.setValue(self.volume_before_mute if muted else 0)
 
 #> ―――――――――――――――――――――――――――――― RESET CONFIRMATION ――――――――――――――――――――――――――――――
 

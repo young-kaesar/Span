@@ -295,6 +295,12 @@ QRadioButton::indicator:checked {
     background-color: #4a89d9;
 }
 
+QPushButton#btn-volume {
+    background: transparent;
+    border: none;
+    padding: 0px;
+}
+
 QSlider::groove:horizontal {
     height: 4px;
     border-radius: 2px;

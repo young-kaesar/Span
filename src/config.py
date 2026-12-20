@@ -89,7 +89,6 @@ CHOICES = {
 }
 
 ICONS = {
-    "back_btn": ICONS_PATH / "back-btn.svg",
     "cancel_btn": ICONS_PATH / "cancel-btn.svg",
     "close_btn": ICONS_PATH / "close-btn.svg",
     "colon": ICONS_PATH / "colon.svg",
@@ -104,6 +103,7 @@ ICONS = {
     "start_btn": ICONS_PATH / "start-btn.svg",
     "stop_btn": ICONS_PATH / "stop-btn.svg",
     "volume_off": ICONS_PATH / "volume-off.svg",
-    "volume_on": ICONS_PATH / "volume-on.svg",
-    "temp_icon": ICONS_PATH / "temp-icon.svg",
+    "volume_on_high": ICONS_PATH / "volume-on-high.svg",
+    "volume_on_low": ICONS_PATH / "volume-on-low.svg",
+    "volume_on_normal": ICONS_PATH / "volume-on-normal.svg",
 }

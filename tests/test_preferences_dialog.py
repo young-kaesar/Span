@@ -57,3 +57,34 @@ def test_preset_fields_dim_like_other_inactive_options(base):
     assert not dialog.preset_fields_dim.isEnabled()
     #* One dim level for every option waiting on another one
     assert dialog.preset_fields_dim.opacity() == dialog.play_only_dim.opacity()
+
+
+def test_volume_icon_follows_the_volume_bar(base):
+    dialog = base.preferences_dialog.background_sound_dialog
+    for volume, icon in [(0, "volume_off"), (1, "volume_on_low"), (33, "volume_on_low"), (34, "volume_on_normal"),
+                         (66, "volume_on_normal"), (67, "volume_on_high"), (100, "volume_on_high")]:
+        dialog.volume_slider.setValue(volume)
+        assert dialog.volume_btn.icon().cacheKey() == dialog.volume_icons[icon].cacheKey(), volume
+
+
+def test_volume_icon_click_mutes_then_restores_the_volume(base):
+    dialog = base.preferences_dialog.background_sound_dialog
+    dialog.volume_slider.setValue(70)
+    dialog.volume_btn.click()
+    assert dialog.volume_slider.value() == 0
+    assert base.prefs.get(key="user_volume") == 0
+
+    dialog.volume_btn.click()
+    assert dialog.volume_slider.value() == 70
+    assert base.prefs.get(key="user_volume") == 70
+
+
+def test_unmuting_after_dragging_to_zero_restores_the_volume_from_before_the_drag(base):
+    dialog = base.preferences_dialog.background_sound_dialog
+    dialog.volume_slider.setValue(40)
+    dialog.volume_slider.setSliderDown(True)
+    dialog.volume_slider.setValue(0)
+    dialog.volume_slider.setSliderDown(False)
+
+    dialog.volume_btn.click()
+    assert dialog.volume_slider.value() == 40

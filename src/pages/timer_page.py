@@ -342,7 +342,7 @@ class TimerPage(QWidget):
         self.background_noise.duck()
         QTimer.singleShot(timeout_ms, self.background_noise.restore_volume)
 
-        icon_path = str(ICONS["temp_icon"]) #! Placeholder for logo
+        icon_path = str(ICONS["logo"])
         sent = send_notification(title, text, icon=icon_path, timeout_ms=timeout_ms)
         if not sent and self.tray_icon.isVisible():
             self.tray_icon.showMessage(title, text, QIcon(icon_path), timeout_ms)
