@@ -19,10 +19,20 @@ TICK_MS = 1000
 MIDNIGHT = QTime(0, 0, 0)
 PRESET_LABEL_MAX_CHARS = 20
 PRESET_BTN_SIZE = (128, 52)
-#* With the 40px title bar this makes the window's minimum a 380x380 square (presets off).
-#* The extra height over what the widgets need goes to the stretches, keeping the clock centered
+PRESET_STRIP_HEIGHT = PRESET_BTN_SIZE[1] + 24
+#* With presets switched off the clock sits this much above the middle. Exactly centered, the
+#* buttons under it outweigh the empty space above; with presets on, they balance each other
+PRESETS_OFF_LIFT = 12
+#* With the 40px title bar this makes the window's minimum a 380x380 square (presets off)
 MIN_HEIGHT = 340
+#* The clock sits in the window's exact middle: what's above it (title bar, this margin, the preset strip)
+#* and below it (the gap, the buttons) add up to the same height, and the spare height is split evenly.
+#* A few px more above, as the digits' ink sits slightly above the middle of their slot
+PAGE_TOP_MARGIN = 19
+PAGE_BOTTOM_MARGIN = 0
 PRESET_FADE_MS = 250
+#* How long the digits stay red after start is pressed with no time set
+EMPTY_WARNING_MS = 500
 CLOCK_HEIGHT = 104
 #* Room on each side of a slot's digits, and the colon's whole width: together they set the gaps
 DIGIT_SIDE_GAP = 2
@@ -39,6 +49,12 @@ class TimerPage(QWidget):
 
         self.time = QTime()
         self.timer = QTimer(self)
+        #* One timer rather than a singleShot per press: pressing again restarts it instead of
+        #* letting an earlier press end the warning early
+        self.empty_warning = QTimer(self)
+        self.empty_warning.setSingleShot(True)
+        self.empty_warning.setInterval(EMPTY_WARNING_MS)
+        self.empty_warning.timeout.connect(self.clear_field_error)
         self.timer.setInterval(TICK_MS)
         self.resume_ms = TICK_MS
 
@@ -65,7 +81,7 @@ class TimerPage(QWidget):
         self.cancel_btn = QPushButton(self)
 
         #* The buttons live in a container widget so they can be shown/hidden as one. Its height stays
-        #* reserved while hidden, so the clock sits in the same, centered, spot with or without presets
+        #* reserved while hidden mid-countdown, so the clock doesn't move then (see refresh_preset_strip_height)
         self.preset_buttons_container = QWidget()
         self.presets_enabled = False
         #* Presets fade in and out. The effect is only switched on while fading: at rest it would
@@ -88,11 +104,11 @@ class TimerPage(QWidget):
 
     def initUI(self) -> None:
         timer_page_layout = QVBoxLayout(self)
-        timer_page_layout.setContentsMargins(24, 8, 24, 28)
+        timer_page_layout.setContentsMargins(24, PAGE_TOP_MARGIN, 24, PAGE_BOTTOM_MARGIN)
         timer_page_layout.setSpacing(0)
         self.setMinimumHeight(MIN_HEIGHT)
 
-        self.preset_buttons_container.setFixedHeight(PRESET_BTN_SIZE[1] + 24)
+        self.refresh_preset_strip_height()
         preset_buttons_layout = QHBoxLayout(self.preset_buttons_container)
         preset_buttons_layout.setContentsMargins(0, 8, 0, 16)
         preset_buttons_layout.setSpacing(10)
@@ -145,11 +161,11 @@ class TimerPage(QWidget):
         buttons_layout.addWidget(self.cancel_btn, 0, 0, alignment=Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom)
 
         timer_page_layout.addWidget(self.preset_buttons_container)
-        timer_page_layout.addStretch(2)
+        timer_page_layout.addStretch(1)
         timer_page_layout.addLayout(digits_layout)
         timer_page_layout.addSpacing(28)
         timer_page_layout.addLayout(buttons_layout)
-        timer_page_layout.addStretch(3)
+        timer_page_layout.addStretch(1)
 
         #* Typing goes through TimeEntry, which shifts digits across the slots Google timer style
         self.time_entry = TimeEntry(self.digits_fields)
@@ -197,6 +213,7 @@ class TimerPage(QWidget):
     #* Called when the "show presets" preference changes
     def set_presets_visible(self, visible: bool) -> None:
         self.presets_enabled = visible
+        self.refresh_preset_strip_height()
         if visible:
             self.set_preset_buttons_shown(True)
         self.refresh_presets_visibility()
@@ -233,12 +250,27 @@ class TimerPage(QWidget):
         self.presets_fade.start()
 
 
+    def finish_presets_fade(self) -> None:
+        if self.presets_fade.state() == QPropertyAnimation.State.Running:
+            self.presets_fade.stop()
+            self.settle_presets(self.presets_fade.endValue() == 1.0)
+
+
     def settle_presets(self, show: bool) -> None:
         self.presets_opacity.setEnabled(False)
         self.presets_opacity.setOpacity(1.0)
         self.preset_buttons_container.setVisible(show)
         if not self.presets_enabled:
             self.set_preset_buttons_shown(False)
+        self.refresh_preset_strip_height()
+
+
+    #* Full height while presets are on, or still fading out after being switched off. Once they're
+    #* gone the strip shortens, lifting the clock (the spare height is split evenly, hence twice the lift).
+    #* Hidden mid-countdown it keeps its height, so the clock doesn't move then
+    def refresh_preset_strip_height(self) -> None:
+        full = self.presets_enabled or not self.preset_buttons_container.isHidden()
+        self.preset_buttons_container.setFixedHeight(PRESET_STRIP_HEIGHT - (0 if full else 2 * PRESETS_OFF_LIFT))
 
 
     def start_from_preset(self, time: str) -> None:
@@ -340,17 +372,22 @@ class TimerPage(QWidget):
 
 
     def clear_field_error(self) -> None:
+        if not any(field.warning for field in self.digits_fields):
+            return
+        self.empty_warning.stop()
         for field in self.digits_fields:
-            if field.property("error"):
-                field.setProperty("error", False)
-                helpers.refresh_style(field)
+            field.set_warning(False)
+        #* A preset may have started a countdown meanwhile, and that keeps them read-only
+        self.set_fields_read_only(self.time.isValid())
 
 
+    #* Start with no time set: the digits go red for a moment. Read-only meanwhile, which also
+    #* hides the text cursor
     def flash_empty_fields(self) -> None:
         for field in self.digits_fields:
-            field.setProperty("error", True)
-            helpers.refresh_style(field)
-        QTimer.singleShot(500, self.clear_field_error)
+            field.set_warning(True)
+        self.set_fields_read_only(True)
+        self.empty_warning.start()
 
     #> ――――――――――――――― COUNTDOWN ―――――――――――――――
 

@@ -7,7 +7,7 @@ Minutes/seconds above 59 are allowed while typing (9,0,0 has to pass through 00:
 00:09:00) and are normalized into a real time when the timer starts.
 """
 import helpers
-from style import PLACEHOLDER_COLOR
+from style import PLACEHOLDER_COLOR, ERROR_COLOR
 
 from PyQt6.QtCore import QObject, QEvent, QRectF, QTimer, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPalette
@@ -79,6 +79,7 @@ class DigitSlot(QLineEdit):
         super().__init__(parent)
         self.side_gap = side_gap
         self.empty_color = QColor(PLACEHOLDER_COLOR)
+        self.warning = False
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         #* Qt's own cursor blink only repaints where Qt would put the cursor, so this one blinks itself
@@ -98,6 +99,13 @@ class DigitSlot(QLineEdit):
     def set_empty_color(self, color: QColor) -> None:
         self.empty_color = QColor(color)
         self.update()
+
+
+    #* Digits and the empty "00" alike go red. Only the digits: colons are separate labels.
+    #* The cursor comes back solid once it's over, not halfway through a blink
+    def set_warning(self, warning: bool) -> None:
+        self.warning = warning
+        self.show_cursor()
 
 
     def toggle_cursor(self) -> None:
@@ -128,7 +136,7 @@ class DigitSlot(QLineEdit):
         painter = QPainter(self)
         option = QStyleOptionFrame()
         self.initStyleOption(option)
-        #* Background and border (the timer page's red error underline) still come from the stylesheet
+        #* Background and border still come from the stylesheet
         self.style().drawPrimitive(QStyle.PrimitiveElement.PE_PanelLineEdit, option, painter, self)
 
         #* A "00" wide box in the middle of the slot; digits sit at its right, so a lone digit lines up too
@@ -138,7 +146,10 @@ class DigitSlot(QLineEdit):
         box = QRectF(contents.center().x() - box_width / 2, contents.top(), box_width, contents.height())
 
         painter.setFont(self.font())
-        painter.setPen(self.palette().color(QPalette.ColorRole.Text) if self.text() else self.empty_color)
+        if self.warning:
+            painter.setPen(QColor(ERROR_COLOR))
+        else:
+            painter.setPen(self.palette().color(QPalette.ColorRole.Text) if self.text() else self.empty_color)
         painter.drawText(box, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, self.text() or EMPTY_SLOT_TEXT)
 
         if self.hasFocus() and not self.isReadOnly() and self.cursor_on:

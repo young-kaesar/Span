@@ -11,6 +11,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 ALARMS_DIR = BASE_DIR / "static" / "audio" / "alarms"
 BACKGROUND_DIR = BASE_DIR / "static" / "audio" / "background"
 ICONS_PATH = BASE_DIR / "static" / "images" / "icons"
+#* Bundled so the app looks the same on any system (SIL Open Font License, see Inter-LICENSE.txt)
+FONT_PATH = BASE_DIR / "static" / "fonts" / "InterVariable.ttf"
 
 DEFAULT_PREFERENCES = {
     "close_to_tray": False,
@@ -94,7 +96,8 @@ ICONS = {
     "dots_btn": ICONS_PATH / "dots-btn.svg",
     "down_arrow": ICONS_PATH / "down-arrow.svg",
     "info": ICONS_PATH / "info.svg",
-    "logo": ICONS_PATH / "logo.png",
+    "logo": ICONS_PATH / "logo.svg",
+    "logo_tray": ICONS_PATH / "logo-tray.svg",
     "minimize_btn": ICONS_PATH / "minimize-btn.svg",
     "pause_btn": ICONS_PATH / "pause-btn.svg",
     "restart_btn": ICONS_PATH / "restart-btn.svg",

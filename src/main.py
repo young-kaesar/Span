@@ -3,44 +3,27 @@ import sys, os
 import helpers
 from preferences import Preferences
 from single_instance import SingleInstanceMessenger
-from style import STYLESHEET
 from title_bars import TitleBar
 from pages import TimerPage, AlarmPage
 from preferences_dialog import PreferencesDialog
+from edge_resizer import EdgeResizer
 from config import TEMP_LOCK_DIR, INSTANCE_SOCKET_NAME, ICONS
 
-from PyQt6.QtGui import QIcon
+from PyQt6.QtGui import QIcon, QGuiApplication
 from PyQt6.QtCore import QSettings, QStandardPaths, QCoreApplication, Qt, QLockFile, QSize, QByteArray, QEvent
 from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QStackedWidget, QSystemTrayIcon, QMenu, QDialog
 
 
 
-#TODO MAKE THE LOGO AND REPLACE THE TEMP ICON
-#TODO MAKE THE TOOLTIP ICON SLIGHTLY CLOSER TO THE LABEL ON PREF PAGE
 #TODO ADD THE ACTUAL BACKGROUND SOUNDS BESIDE BROWN NOISE AND FIX BAD LOOPS ON ALARMS
 #TODO PLACE COPYRIGHT MENTION AND MAKE AN ABOUT DIALOG FROM AN ICON BTN
 #TODO FIND OUT WHY ON MY LAPTOP THE ALARM SOUND IS LOW, BUT NOT BACKGROUND NOISE
 
 
-RESIZE_MARGIN = 10
-
 #* First launch size, a bit roomier than the minimum. Later launches reopen at the last saved size
 DEFAULT_SIZE = QSize(440, 440)
-#* Kept outside DEFAULT_PREFERENCES on purpose, so "Reset to Default" doesn't touch it
+#* Kept outside DEFAULT_PREFERENCES: it isn't a preference, but "Reset to Default" still clears it
 GEOMETRY_KEY = "window/geometry"
-
-#* Which cursor to show when hovering each edge/corner of the frameless window
-EDGE_CURSORS = {
-    Qt.Edge.LeftEdge | Qt.Edge.TopEdge: Qt.CursorShape.SizeFDiagCursor,
-    Qt.Edge.RightEdge | Qt.Edge.BottomEdge: Qt.CursorShape.SizeFDiagCursor,
-    Qt.Edge.RightEdge | Qt.Edge.TopEdge: Qt.CursorShape.SizeBDiagCursor,
-    Qt.Edge.LeftEdge | Qt.Edge.BottomEdge: Qt.CursorShape.SizeBDiagCursor,
-    Qt.Edge.LeftEdge: Qt.CursorShape.SizeHorCursor,
-    Qt.Edge.RightEdge: Qt.CursorShape.SizeHorCursor,
-    Qt.Edge.TopEdge: Qt.CursorShape.SizeVerCursor,
-    Qt.Edge.BottomEdge: Qt.CursorShape.SizeVerCursor,
-}
-
 
 def make_settings() -> QSettings:
     prefs_dir = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
@@ -51,7 +34,7 @@ def make_settings() -> QSettings:
 class Base(QWidget):
     def __init__(self, settings: QSettings | None = None):
         super().__init__()
-        QCoreApplication.setApplicationName("Span") #! this name might not be final
+        QCoreApplication.setApplicationName("Span")
 
         self.settings = settings if settings is not None else make_settings()
         self.prefs = Preferences(self.settings)
@@ -64,6 +47,7 @@ class Base(QWidget):
         self.timer_page = TimerPage(self.prefs, self.tray_icon)
         self.alarm_page = AlarmPage()
         self.stack = QStackedWidget(self)
+        self.edge_resizer = EdgeResizer(self)
 
         self.initUI()
 
@@ -80,7 +64,7 @@ class Base(QWidget):
 
         #* There's no native title bar, but these two are still used for the taskbar icon
         self.setWindowTitle("Span")
-        self.setWindowIcon(QIcon(str(ICONS["logo"]))) #! Placeholder for logo
+        self.setWindowIcon(QIcon(str(ICONS["logo"])))
 
         #* No hard-coded minimum size: the layout's own minimum is enforced, so the window can
         #* shrink to exactly what the visible content needs and widens when the preset buttons show
@@ -102,6 +86,7 @@ class Base(QWidget):
 
         #* Emitted by prefs.set(); apply_preference routes each key to the feature it affects
         self.prefs.changed_signal.connect(self.apply_preference)
+        self.prefs.reset_signal.connect(self.reset_window)
 
         if not self.is_tray_available():
             self.preferences_dialog.disable_tray_switch("No system tray available on this desktop")
@@ -115,50 +100,49 @@ class Base(QWidget):
         #* After update_presets, so the minimum size already accounts for the preset buttons
         self.restore_window_geometry()
 
-    #> ――――――――――――――― FRAMELESS WINDOW: PAINT AND RESIZE ―――――――――――――――
+    #> ――――――――――――――― FRAMELESS WINDOW ―――――――――――――――
 
     def paintEvent(self, event) -> None:
         helpers.paint_rounded_background(self)
-
-
-    def can_resize(self) -> bool:
-        return not self.isMaximized() and not self.isFullScreen()
-
-
-    def edges_at(self, pos) -> Qt.Edge:
-        rect = self.rect()
-        edges = Qt.Edge(0)
-        if pos.x() < RESIZE_MARGIN:
-            edges |= Qt.Edge.LeftEdge
-        if pos.x() > rect.width() - RESIZE_MARGIN:
-            edges |= Qt.Edge.RightEdge
-        if pos.y() < RESIZE_MARGIN:
-            edges |= Qt.Edge.TopEdge
-        if pos.y() > rect.height() - RESIZE_MARGIN:
-            edges |= Qt.Edge.BottomEdge
-        return edges
-
-
-    def mouseMoveEvent(self, event) -> None:
-        if self.can_resize():
-            self.setCursor(EDGE_CURSORS.get(self.edges_at(event.pos()), Qt.CursorShape.ArrowCursor))
-        super().mouseMoveEvent(event)
-
-
-    def mousePressEvent(self, event) -> None:
-        if event.button() == Qt.MouseButton.LeftButton and self.can_resize():
-            edges = self.edges_at(event.pos())
-            if edges != Qt.Edge(0):
-                self.windowHandle().startSystemResize(edges)
-        super().mousePressEvent(event)
 
     #> ――――――――――――――― WINDOW SIZE BETWEEN LAUNCHES ―――――――――――――――
 
     def restore_window_geometry(self) -> None:
         geometry = self.settings.value(GEOMETRY_KEY)
         if not (isinstance(geometry, QByteArray) and self.restoreGeometry(geometry)):
-            #* Grows past the default if the content needs it (e.g. preset buttons showing)
-            self.resize(DEFAULT_SIZE.expandedTo(self.minimumSizeHint()))
+            self.resize_to_default()
+
+
+    #* Grows past the default if the content needs it (e.g. preset buttons showing)
+    def resize_to_default(self) -> None:
+        self.resize(DEFAULT_SIZE.expandedTo(self.minimumSizeHint()))
+
+
+    #* "Reset to Default" also resets the window itself: Preferences closes, and the window goes
+    #* back to the default size, centered, right away and on the next launch too
+    def reset_window(self) -> None:
+        self.settings.remove(GEOMETRY_KEY)
+        self.close_dialogs()
+        if self.isMaximized() or self.isFullScreen():
+            self.showNormal()
+        #* The reset turned presets off. Without waiting for their fade, so the minimum below
+        #* no longer counts their width
+        self.timer_page.finish_presets_fade()
+        self.layout().activate()
+        self.resize_to_default()
+        self.center_on_screen()
+
+
+    def center_on_screen(self) -> None:
+        if QGuiApplication.platformName() == "wayland":
+            #* Wayland doesn't let a window place itself. Showing it again lets the compositor place
+            #* it as it does at launch, which KWin does centered
+            self.hide()
+            self.show()
+            return
+        frame = self.frameGeometry()
+        frame.moveCenter(self.screen().availableGeometry().center())
+        self.move(frame.topLeft())
 
 
     #* Size, position (where the platform allows it, Wayland doesn't) and maximized state
@@ -209,12 +193,12 @@ class Base(QWidget):
     #> ――――――――――――――― SYSTEM TRAY ―――――――――――――――
 
     def config_tray(self) -> None:
-        self.tray_icon.setIcon(QIcon(str(ICONS["temp_icon"]))) #! Placeholder for logo
+        self.tray_icon.setIcon(QIcon(str(ICONS["logo_tray"])))
         self.tray_icon.setToolTip("Span")
 
         self.tray_menu = QMenu()
-        #* "Show" or "Minimize to tray", whichever the window's state calls for
-        self.tray_window_action = self.tray_menu.addAction("Show")
+        #* "Show Span" or "Minimize to tray", whichever the window's state calls for
+        self.tray_window_action = self.tray_menu.addAction("Show Span")
         self.tray_window_action.triggered.connect(self.toggle_from_tray)
         self.tray_menu.aboutToShow.connect(self.refresh_tray_window_action)
         self.tray_menu.addSeparator()
@@ -253,23 +237,29 @@ class Base(QWidget):
             self.reveal()
 
 
-    #* The whole app goes to the tray: a dialog left open (Preferences, or one opened from it)
-    #* would otherwise stay on screen without its window. Innermost first, so nested ones close cleanly
+    #* The whole app goes to the tray: a dialog left open would otherwise stay on screen without its window
     def hide_to_tray(self) -> None:
-        for dialog in reversed(self.findChildren(QDialog)):
-            if dialog.isVisible():
-                dialog.close()
+        self.close_dialogs()
         self.hide()
 
 
+    #* Preferences, or one opened from it. Innermost first, so nested ones close cleanly
+    def close_dialogs(self) -> None:
+        for dialog in reversed(self.findChildren(QDialog)):
+            if dialog.isVisible():
+                dialog.close()
+
+
     def refresh_tray_window_action(self) -> None:
-        self.tray_window_action.setText("Minimize to tray" if self.is_on_screen() else "Show")
+        self.tray_window_action.setText("Minimize to tray" if self.is_on_screen() else "Show Span")
 
 
     #* Kept current on every change, not only when the menu opens: some trays (DBus menus on Linux)
     #* build their copy of the menu ahead of time
     def showEvent(self, event) -> None:
         super().showEvent(event)
+        #* Here because the native window only exists once shown
+        self.edge_resizer.watch()
         self.refresh_tray_window_action()
 
 
@@ -323,8 +313,7 @@ class Base(QWidget):
 
 def main():
     app = QApplication(sys.argv)
-    app.setStyle("Fusion")
-    app.setStyleSheet(STYLESHEET)
+    helpers.apply_app_look(app)
 
     lock = QLockFile(TEMP_LOCK_DIR)
     if not lock.tryLock(100):

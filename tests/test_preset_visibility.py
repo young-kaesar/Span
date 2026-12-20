@@ -1,5 +1,7 @@
 import pytest
 
+from pages.timer_page import PRESETS_OFF_LIFT
+
 from tests.conftest import (
     set_timer_fields, press_start_btn, press_cancel_btn, tick, turn_preset_switch_on
 )
@@ -144,7 +146,19 @@ def test_cancelling_mid_fade_out_turns_it_around(qtbot, shown_with_presets):
 def test_switching_presets_off_fades_them_then_frees_their_width(qtbot, shown_with_presets):
     base = shown_with_presets
     button = base.timer_page.preset_buttons[1]
+    clock_y = base.timer_page.hours_field.y()
     base.preferences_dialog.show_presets_switch.setChecked(False)
     assert presets_shown(base) and button.isVisible()
+    #* The clock waits for the fade before lifting
+    assert base.timer_page.hours_field.y() == clock_y
     qtbot.waitUntil(lambda: not presets_shown(base), timeout=1000)
     assert button.isHidden()
+    qtbot.waitUntil(lambda: base.timer_page.hours_field.y() == clock_y - PRESETS_OFF_LIFT)
+
+
+def test_switching_presets_on_lowers_the_clock_back(qtbot, base):
+    base.show()
+    qtbot.waitExposed(base)
+    clock_y = base.timer_page.hours_field.y()
+    turn_preset_switch_on(base)
+    qtbot.waitUntil(lambda: base.timer_page.hours_field.y() == clock_y + PRESETS_OFF_LIFT)

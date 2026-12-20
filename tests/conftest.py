@@ -2,7 +2,7 @@ import pytest
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import Qt, QStandardPaths, QSettings
 from main import Base
-from style import STYLESHEET
+import helpers
 
 
 @pytest.fixture
@@ -29,8 +29,7 @@ def isolate_app_data():
 #* Same look as main(): sizes like the clock's come from the stylesheet's fonts
 @pytest.fixture(autouse=True, scope="session")
 def app_style(qapp):
-    qapp.setStyle("Fusion")
-    qapp.setStyleSheet(STYLESHEET)
+    helpers.apply_app_look(qapp)
 
 
 @pytest.fixture(autouse=True)

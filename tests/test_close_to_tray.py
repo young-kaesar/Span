@@ -96,7 +96,7 @@ def test_tray_menu_show_option_brings_the_window_back(with_tray, base):
     base.show()
     try_to_close(base)
     assert base.isHidden()
-    show_action = tray_action(base, "Show")
+    show_action = tray_action(base, "Show Span")
     show_action.trigger()
     assert base.isVisible()
 
@@ -137,7 +137,7 @@ def test_tray_menu_offers_show_once_hidden_to_tray(with_tray, base):
     turn_switch_on(base)
     base.show()
     try_to_close(base)
-    assert window_action(base).text() == "Show"
+    assert window_action(base).text() == "Show Span"
     window_action(base).trigger()
     assert base.isVisible()
     assert window_action(base).text() == "Minimize to tray"
@@ -149,7 +149,7 @@ def test_tray_menu_offers_show_while_minimized(qtbot, with_tray, base):
     qtbot.waitExposed(base)
     base.showMinimized()
     qtbot.waitUntil(base.isMinimized, timeout=1000)
-    assert window_action(base).text() == "Show"
+    assert window_action(base).text() == "Show Span"
 
 
 

@@ -49,17 +49,6 @@ def test_preset_btns_display_and_disappear_dynamically(base):
     base.preferences_dialog.show_presets_switch.setChecked(False)
     assert container.isHidden()
 
-def test_clock_stays_in_place_whether_presets_show_or_not(qtbot, base):
-    base.show()
-    qtbot.waitExposed(base)
-    clock = base.timer_page.hours_field
-    off_y = clock.mapTo(base, clock.rect().topLeft()).y()
-    turn_preset_switch_on(base)
-    qtbot.wait(50)
-    on_y = clock.mapTo(base, clock.rect().topLeft()).y()
-    assert off_y == on_y
-
-
 def test_preset_fields_dim_like_other_inactive_options(base):
     dialog = base.preferences_dialog
     #* Presets are off by default

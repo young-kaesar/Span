@@ -18,6 +18,26 @@ def test_zero_or_empty_fails_to_start(qtbot, base, h, m, s):
     assert not base.timer_page.timer.isActive()
 
 
+def test_start_with_no_time_turns_digits_red_for_a_moment(qtbot, base):
+    page = base.timer_page
+    page.empty_warning.setInterval(10)
+    press_start_btn(qtbot, base)
+    assert all(field.warning and field.isReadOnly() for field in page.digits_fields)
+
+    qtbot.waitUntil(lambda: not page.seconds_field.warning)
+    assert not any(field.isReadOnly() for field in page.digits_fields)
+
+
+def test_preset_started_during_the_red_warning_keeps_fields_read_only(qtbot, base):
+    page = base.timer_page
+    page.empty_warning.setInterval(10)
+    press_start_btn(qtbot, base)
+    page.start_from_preset("00:30:00")
+
+    qtbot.waitUntil(lambda: not page.seconds_field.warning)
+    assert all(field.isReadOnly() for field in page.digits_fields)
+
+
 def test_cancel_button_is_switches_on_off_dynamically(base):
     assert not base.timer_page.cancel_btn.isEnabled()
     set_timer_fields(base, s="03")

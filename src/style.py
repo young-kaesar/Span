@@ -3,6 +3,8 @@
 WINDOW_BG_COLOR = "#13131c"
 WINDOW_RADIUS = 20
 PLACEHOLDER_COLOR = "#55556E"
+#* The timer digits' red, when start is pressed with no time set
+ERROR_COLOR = "#a63040"
 #* Opacity of preferences that only matter once something else is switched on or picked
 #* (preset fields while presets are off, background noise options while it's "None")
 DIM_OPACITY = 0.22
@@ -16,7 +18,7 @@ STYLESHEET = """
 /* ---------- SURFACES ---------- */
 
 QWidget {
-    font-family: "Segoe UI", "Inter", "Noto Sans", "Ubuntu", sans-serif;
+    font-family: "Inter Variable", "Inter", "Segoe UI", "Noto Sans", "Ubuntu", sans-serif;
     font-size: 13px;
     color: #f0f6ff;
 }
@@ -94,14 +96,9 @@ QLineEdit#digits-field {
     border-bottom: 2px solid transparent;
     padding: 0;
     color: #f0f6ff;
-    font-size: 80px;
+    font-size: 73px;
     font-weight: 300;
     selection-background-color: #4a89d9;
-}
-
-QLineEdit#digits-field[error="true"] {
-    color: #d83349;
-    border-bottom: 2px solid #d83349;
 }
 
 QLineEdit#digits-field[dim="true"] {

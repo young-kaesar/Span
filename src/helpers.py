@@ -1,13 +1,20 @@
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QGraphicsOpacityEffect
-from PyQt6.QtGui import QColor, QPainter, QPixmap
-from config import ICONS
-from style import WINDOW_BG_COLOR, WINDOW_RADIUS, DIM_OPACITY
+from PyQt6.QtWidgets import QApplication, QGraphicsOpacityEffect
+from PyQt6.QtGui import QColor, QFontDatabase, QPainter, QPixmap
+from config import ICONS, FONT_PATH
+from style import STYLESHEET, WINDOW_BG_COLOR, WINDOW_RADIUS, DIM_OPACITY
 
 
 def sound_label(key: str, sounds: dict, no_sound: str, default_key: str | None = None) -> str:
     label = sounds[key].stem.title().replace("-", " ") if key != no_sound else no_sound
     return f"{label} (Default)" if key == default_key else label
+
+
+#* The font is loaded before the stylesheet asks for it, so no widget is sized with a fallback first
+def apply_app_look(app: QApplication) -> None:
+    QFontDatabase.addApplicationFont(str(FONT_PATH))
+    app.setStyle("Fusion")
+    app.setStyleSheet(STYLESHEET)
 
 
 def refresh_style(widget) -> None:
