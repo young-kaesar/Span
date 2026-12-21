@@ -5,7 +5,7 @@ from background_audio import BackgroundPlayer
 from title_bars import DialogTitleBar
 from config import ALARM_SOUNDS, BACKGROUND_SOUNDS, CHOICES, DEFAULT_PREFERENCES, ICONS, NO_SOUND
 
-from PyQt6.QtCore import Qt, QSize
+from PyQt6.QtCore import Qt, QSize, pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QWidget, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
@@ -51,14 +51,25 @@ class FramelessDialog(QDialog):
 
 SOUND_DIALOG_MIN_WIDTH = 385
 
-class SoundChoiceDialog(FramelessDialog):
-    """One radio button per sound. Picking one saves it under pref_key and plays a preview"""
+#* Each icon covers the volumes up to its top one: muted at 0, then low, normal and high
+VOLUME_LEVELS = ((0, "volume_off"), (33, "volume_on_low"), (66, "volume_on_normal"), (100, "volume_on_high"))
+VOLUME_ICON_SIZE = QSize(20, 20)
 
-    def __init__(self, parent: QWidget, prefs: Preferences, pref_key: str, sounds: dict,
+
+def volume_icon_key(volume: int) -> str:
+    return next(key for top, key in VOLUME_LEVELS if volume <= top)
+
+
+class SoundChoiceDialog(FramelessDialog):
+    """One radio button per sound, with a volume slider below. Picking a sound saves it under pref_key
+    and plays a preview; the volume is saved under volume_key, which the player follows by itself"""
+    opened = pyqtSignal()
+
+    def __init__(self, parent: QWidget, prefs: Preferences, pref_key: str, volume_key: str, sounds: dict,
                  keys: list[str], player: AlarmPlayer | BackgroundPlayer, default_key: str | None = None):
-        #* Sized to its content by the subclasses (fit_to_content) once they've added everything
         super().__init__(parent, prefs)
         self.pref_key = pref_key
+        self.volume_key = volume_key
         self.player = player
 
         self.btn_group = QButtonGroup(self)
@@ -74,66 +85,13 @@ class SoundChoiceDialog(FramelessDialog):
             btn_group_layout.addWidget(btn)
             self.radio_buttons[key] = btn
         self.main_layout.addLayout(btn_group_layout)
+        self.main_layout.addLayout(self.make_volume_row())
 
         self.finished.connect(lambda _result: self.stop_preview())
-
-
-    def stop_preview(self) -> None:
-        raise NotImplementedError
-
-
-    def showEvent(self, event) -> None:
-        saved_button = self.radio_buttons.get(self.prefs.get(key=self.pref_key))
-        if saved_button:
-            saved_button.setChecked(True)
-        super().showEvent(event)
-
-
-    def save_choice_and_play_preview(self, sound_key: str) -> None:
-        self.player.set_sound(key=sound_key)
-        self.player.play_preview()
-        self.prefs.set(key=self.pref_key, value=sound_key)
-
-
-class ChooseAlarmSoundDialog(SoundChoiceDialog):
-    def __init__(self, parent: QWidget, prefs: Preferences):
-        alarm_keys = [key for key in CHOICES["alarm_sound"] if key != NO_SOUND]
-        super().__init__(
-            parent, prefs,
-            pref_key="alarm_sound",
-            sounds=ALARM_SOUNDS,
-            keys=[*alarm_keys, NO_SOUND],
-            player=AlarmPlayer(sound_key=""),
-            default_key=DEFAULT_PREFERENCES["alarm_sound"],
-        )
-        #* A little extra room at the bottom, like the background dialog has under its slider
-        self.main_layout.addSpacing(10)
         self.fit_to_content(min_width=SOUND_DIALOG_MIN_WIDTH)
 
 
-    def stop_preview(self) -> None:
-        self.player.stop_playing()
-
-
-#* Each icon covers the volumes up to its top one: muted at 0, then low, normal and high
-VOLUME_LEVELS = ((0, "volume_off"), (33, "volume_on_low"), (66, "volume_on_normal"), (100, "volume_on_high"))
-VOLUME_ICON_SIZE = QSize(20, 20)
-
-
-def volume_icon_key(volume: int) -> str:
-    return next(key for top, key in VOLUME_LEVELS if volume <= top)
-
-
-class ChooseBackgroundSoundDialog(SoundChoiceDialog):
-    def __init__(self, parent: QWidget, prefs: Preferences):
-        super().__init__(
-            parent, prefs,
-            pref_key="background_noise",
-            sounds=BACKGROUND_SOUNDS,
-            keys=CHOICES["background_noise"],
-            player=BackgroundPlayer(sound_key="", prefs=prefs),
-        )
-
+    def make_volume_row(self) -> QHBoxLayout:
         self.volume_icons = {key: QIcon(str(ICONS[key])) for _top, key in VOLUME_LEVELS}
         self.volume_btn = QPushButton(self)
         self.volume_btn.setObjectName("btn-volume")
@@ -147,30 +105,23 @@ class ChooseBackgroundSoundDialog(SoundChoiceDialog):
         self.volume_slider = QSlider(Qt.Orientation.Horizontal, self)
         self.volume_slider.setCursor(Qt.CursorShape.PointingHandCursor)
         self.volume_slider.setRange(0, 100)
-        self.volume_slider.setValue(self.prefs.get(key="user_volume"))
-
-        slider_layout = QHBoxLayout()
-        slider_layout.setContentsMargins(24, 10, 24, 30)
-        slider_layout.setSpacing(12)
-        slider_layout.addWidget(self.volume_btn)
-        slider_layout.addWidget(self.volume_slider)
-        self.main_layout.addLayout(slider_layout)
-
-        self.volume_slider.valueChanged.connect(lambda value: self.prefs.set(key="user_volume", value=value))
-        self.volume_slider.valueChanged.connect(self.update_volume_icon)
+        self.volume_slider.setValue(self.prefs.get(key=self.volume_key))
         self.update_volume_icon(self.volume_slider.value())
 
-        self.volume_before_mute = DEFAULT_PREFERENCES["user_volume"]
+        self.volume_before_mute = DEFAULT_PREFERENCES[self.volume_key]
         self.remember_volume()
+
+        self.volume_slider.valueChanged.connect(lambda value: self.prefs.set(key=self.volume_key, value=value))
+        self.volume_slider.valueChanged.connect(self.update_volume_icon)
         self.volume_slider.sliderPressed.connect(self.remember_volume)
         self.volume_btn.clicked.connect(self.toggle_mute)
-        self.fit_to_content(min_width=SOUND_DIALOG_MIN_WIDTH)
 
-
-    #* Even if "play only when timer is on" is False, the preview should stop
-    #* so that the constant one starts
-    def stop_preview(self) -> None:
-        self.player.stop_preview()
+        row = QHBoxLayout()
+        row.setContentsMargins(24, 10, 24, 30)
+        row.setSpacing(12)
+        row.addWidget(self.volume_btn)
+        row.addWidget(self.volume_slider)
+        return row
 
 
     def update_volume_icon(self, value: int) -> None:
@@ -187,6 +138,60 @@ class ChooseBackgroundSoundDialog(SoundChoiceDialog):
         self.remember_volume()
         muted = self.volume_slider.value() == 0
         self.volume_slider.setValue(self.volume_before_mute if muted else 0)
+
+
+    def stop_preview(self) -> None:
+        raise NotImplementedError
+
+
+    def showEvent(self, event) -> None:
+        saved_button = self.radio_buttons.get(self.prefs.get(key=self.pref_key))
+        if saved_button:
+            saved_button.setChecked(True)
+        super().showEvent(event)
+        self.opened.emit()
+
+
+    def save_choice_and_play_preview(self, sound_key: str) -> None:
+        self.player.set_sound(key=sound_key)
+        self.player.play_preview()
+        self.prefs.set(key=self.pref_key, value=sound_key)
+
+
+class ChooseAlarmSoundDialog(SoundChoiceDialog):
+    def __init__(self, parent: QWidget, prefs: Preferences):
+        alarm_keys = [key for key in CHOICES["alarm_sound"] if key != NO_SOUND]
+        super().__init__(
+            parent, prefs,
+            pref_key="alarm_sound",
+            volume_key="alarm_volume",
+            sounds=ALARM_SOUNDS,
+            keys=[*alarm_keys, NO_SOUND],
+            player=AlarmPlayer(sound_key="", prefs=prefs),
+            default_key=DEFAULT_PREFERENCES["alarm_sound"],
+        )
+
+
+    def stop_preview(self) -> None:
+        self.player.stop_playing()
+
+
+class ChooseBackgroundSoundDialog(SoundChoiceDialog):
+    def __init__(self, parent: QWidget, prefs: Preferences):
+        super().__init__(
+            parent, prefs,
+            pref_key="background_noise",
+            volume_key="user_volume",
+            sounds=BACKGROUND_SOUNDS,
+            keys=CHOICES["background_noise"],
+            player=BackgroundPlayer(sound_key="", prefs=prefs),
+        )
+
+
+    #* Even if "play only when timer is on" is False, the preview should stop
+    #* so that the constant one starts
+    def stop_preview(self) -> None:
+        self.player.stop()
 
 #> ―――――――――――――――――――――――――――――― RESET CONFIRMATION ――――――――――――――――――――――――――――――
 

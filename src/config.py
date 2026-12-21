@@ -39,6 +39,7 @@ DEFAULT_PREFERENCES = {
     "warning_bfr_end": 0,
 
     "alarm_sound": "alarm1",
+    "alarm_volume": 50,
 
     "background_noise": "None",
     "play_only_when_timer_on": True,

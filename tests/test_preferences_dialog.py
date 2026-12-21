@@ -1,3 +1,5 @@
+import pytest
+
 from tests.conftest import press_preferences_btn, press_preferences_close_btn, turn_preset_switch_on
 
 
@@ -88,3 +90,18 @@ def test_unmuting_after_dragging_to_zero_restores_the_volume_from_before_the_dra
 
     dialog.volume_btn.click()
     assert dialog.volume_slider.value() == 40
+
+
+def test_alarm_volume_starts_normal_and_follows_its_own_slider(base):
+    dialog = base.preferences_dialog.alarm_sound_dialog
+    alarm_outputs = (base.timer_page.alarm_sound.output, dialog.player.output)
+    assert dialog.volume_slider.value() == 50
+    assert [output.volume() for output in alarm_outputs] == pytest.approx([0.5, 0.5])
+
+    #* Both the real alarm and the dialog's preview follow it; the background sound doesn't
+    dialog.volume_slider.setValue(80)
+    assert [output.volume() for output in alarm_outputs] == pytest.approx([0.8, 0.8])
+    assert base.prefs.get(key="user_volume") == 50
+
+    base.prefs.reset_all_preferences()
+    assert dialog.volume_slider.value() == 50

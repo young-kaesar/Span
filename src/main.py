@@ -85,6 +85,7 @@ class Base(QWidget):
         #* open() is window modal but doesn't block like exec(), so the countdown keeps ticking
         self.title_bar.preferences_btn_signal.connect(self.preferences_dialog.open)
         self.preferences_dialog.background_dialog_closed.connect(self.timer_page.play_background_noise_if_wanted)
+        self.preferences_dialog.alarm_dialog_toggled.connect(self.timer_page.on_alarm_dialog_toggled)
 
         #* When the time's up, the signal changes to the separate alarm page
         self.timer_page.alarm_signal.connect(self.show_alarm_page)
@@ -182,7 +183,7 @@ class Base(QWidget):
             self.timer_page.updated_background_noise_sound()
         elif key == "play_only_when_timer_on":
             self.timer_page.background_noise_constantly_decision(only_with_timer=value)
-        #* "user_volume" is handled by each BackgroundPlayer itself
+        #* "alarm_volume" and "user_volume" (the background's) are handled by the players themselves
 
 
     def update_presets(self, enabled: bool) -> None:
@@ -196,6 +197,7 @@ class Base(QWidget):
             event.ignore()
             self.hide_to_tray()
             return
+        #* Straight on the player: the app is quitting, there's no time left for a fade
         self.timer_page.background_noise.player.stop()
         super().closeEvent(event)
 

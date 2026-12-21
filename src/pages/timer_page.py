@@ -8,7 +8,6 @@ from preset_button import PresetButton
 from time_entry import DigitSlot, TimeEntry, to_digits, total_seconds, MAX_SECONDS
 from config import APP_ID, ICONS, PRESET_SLOTS, preset_time_key, preset_label_key
 
-from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtGui import QIcon, QShortcut, QKeySequence
 from PyQt6.QtCore import QTime, QTimer, pyqtSignal, Qt, QSize, QPropertyAnimation, QEasingCurve
 from PyQt6.QtWidgets import (
@@ -66,7 +65,7 @@ class TimerPage(QWidget):
 
         self.warning_bfr_end = self.prefs.get(key="warning_bfr_end")
         self.notif_sound = NotificationSound(sound_key="warning_bfr_end_notif")
-        self.alarm_sound = AlarmPlayer(sound_key=self.prefs.get("alarm_sound"))
+        self.alarm_sound = AlarmPlayer(sound_key=self.prefs.get("alarm_sound"), prefs=prefs)
         self.background_noise = BackgroundPlayer(sound_key=self.prefs.get("background_noise"), prefs=prefs)
         self.background_noise_constantly_decision(only_with_timer=self.prefs.get(key="play_only_when_timer_on"))
 
@@ -98,7 +97,8 @@ class TimerPage(QWidget):
         self.presets_fade = QPropertyAnimation(self.presets_opacity, b"opacity", self)
         self.presets_fade.setDuration(PRESET_FADE_MS)
         self.presets_fade.setEasingCurve(QEasingCurve.Type.InOutQuad)
-        self.presets_fade.finished.connect(lambda: self.settle_presets(self.presets_fade.endValue() == 1.0))
+        #* A method, not a lambda: with a lambda, Python often crashed as a fade ended (tests on Wayland)
+        self.presets_fade.finished.connect(self.settle_faded_presets)
         policy = self.preset_buttons_container.sizePolicy()
         policy.setRetainSizeWhenHidden(True)
         self.preset_buttons_container.setSizePolicy(policy)
@@ -263,7 +263,11 @@ class TimerPage(QWidget):
     def finish_presets_fade(self) -> None:
         if self.presets_fade.state() == QPropertyAnimation.State.Running:
             self.presets_fade.stop()
-            self.settle_presets(self.presets_fade.endValue() == 1.0)
+            self.settle_faded_presets()
+
+
+    def settle_faded_presets(self) -> None:
+        self.settle_presets(self.presets_fade.endValue() == 1.0)
 
 
     def settle_presets(self, show: bool) -> None:
@@ -298,12 +302,11 @@ class TimerPage(QWidget):
     #> ――――――――――――――― SOUNDS ―――――――――――――――
 
     def background_noise_constantly_decision(self, only_with_timer: bool) -> None:
-        state = self.background_noise.player.playbackState()
         if not only_with_timer:
-            if state in (QMediaPlayer.PlaybackState.StoppedState, QMediaPlayer.PlaybackState.PausedState):
-                self.background_noise.player.play()
-        elif state == QMediaPlayer.PlaybackState.PlayingState and not self.timer.isActive():
-            self.background_noise.player.stop()
+            self.background_noise.play()
+        #* Paused with the timer, it stays paused, to resume from the same spot
+        elif self.background_noise.is_on() and not self.timer.isActive():
+            self.background_noise.stop()
 
 
     def updated_background_noise_sound(self) -> None:
@@ -312,13 +315,21 @@ class TimerPage(QWidget):
 
     def play_background_noise_if_wanted(self) -> None:
         wanted = self.timer.isActive() or not self.prefs.get(key="play_only_when_timer_on")
-        if wanted and not self.background_noise.output.isMuted():
-            self.background_noise.player.play()
+        if wanted:
+            self.background_noise.play()
 
 
     def pause_background_noise_if_timer_only(self) -> None:
         if self.prefs.get(key="play_only_when_timer_on"):
-            self.background_noise.player.pause()
+            self.background_noise.pause()
+
+
+    #* Low while the Alarm sound dialog is open, so the alarms being tried out are easy to hear
+    def on_alarm_dialog_toggled(self, is_open: bool) -> None:
+        if is_open:
+            self.background_noise.duck("alarm dialog")
+        else:
+            self.background_noise.unduck("alarm dialog")
 
 
     def update_alarm_sound(self) -> None:
@@ -344,14 +355,18 @@ class TimerPage(QWidget):
         text = f"{self.warning_bfr_end} minutes left"
         timeout_ms = 4500
 
-        self.background_noise.duck()
-        QTimer.singleShot(timeout_ms, self.background_noise.restore_volume)
+        self.background_noise.duck("warning")
+        QTimer.singleShot(timeout_ms, self.on_warning_over)
 
         icon_path = str(ICONS["logo"])
         sent = send_notification(title, text, icon=icon_path, timeout_ms=timeout_ms, desktop_entry=APP_ID)
         if not sent and self.tray_icon.isVisible():
             self.tray_icon.showMessage(title, text, QIcon(icon_path), timeout_ms)
         self.notif_sound.play()
+
+
+    def on_warning_over(self) -> None:
+        self.background_noise.unduck("warning")
 
     #> ――――――――――――――― DIGITS DISPLAY ―――――――――――――――
 
@@ -443,7 +458,7 @@ class TimerPage(QWidget):
 
         self.timer.start(self.resume_ms)
         self.set_digits_dim(False)
-        self.background_noise.player.play()
+        self.background_noise.play()
         self.set_fields_read_only(True)
         self.start_and_pause_glow.set_icon(self.pause_icon)
         self.cancel_btn.setEnabled(True)
@@ -482,7 +497,7 @@ class TimerPage(QWidget):
 
         if self.time == MIDNIGHT:
             self.clear_timer()
-            self.background_noise.player.pause()
+            self.background_noise.pause()
             self.alarm_signal.emit() #* Changes to the alarm page and plays the alarm
 
 

@@ -10,12 +10,25 @@ class AlarmPlayer(QObject):
     """The alarm itself. Not a QSoundEffect: Linux plays those at the "System Sounds" volume,
     so the alarm would be nearly silent for anyone who keeps that low."""
 
-    def __init__(self, sound_key: str):
+    def __init__(self, sound_key: str, prefs):
         super().__init__()
+        self.prefs = prefs
         self.player = QMediaPlayer(self)
         self.output = QAudioOutput(self)
         self.player.setAudioOutput(self.output)
+        self.apply_volume()
         self.set_sound(sound_key)
+
+        self.prefs.changed_signal.connect(self.on_pref_changed)
+
+
+    def on_pref_changed(self, key: str, _value) -> None:
+        if key == "alarm_volume":
+            self.apply_volume()
+
+
+    def apply_volume(self) -> None:
+        self.output.setVolume(self.prefs.get(key="alarm_volume") / 100)
 
 
     def set_sound(self, key: str) -> None:

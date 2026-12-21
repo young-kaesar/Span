@@ -21,6 +21,8 @@ ICON_SPACING = 2
 
 class PreferencesDialog(FramelessDialog):
     background_dialog_closed = pyqtSignal()
+    #* True once it opens, False once it closes
+    alarm_dialog_toggled = pyqtSignal(bool)
 
     def __init__(self, parent: QWidget, prefs: Preferences):
         super().__init__(parent, prefs)
@@ -59,6 +61,8 @@ class PreferencesDialog(FramelessDialog):
         self.background_noise_btn.clicked.connect(self.background_sound_dialog.exec)
         self.reset_prefs_btn.clicked.connect(self.reset_preferences_dialog.exec)
         self.background_sound_dialog.finished.connect(lambda _result: self.background_dialog_closed.emit())
+        self.alarm_sound_dialog.opened.connect(lambda: self.alarm_dialog_toggled.emit(True))
+        self.alarm_sound_dialog.finished.connect(lambda _result: self.alarm_dialog_toggled.emit(False))
 
         self.prefs.reset_signal.connect(self.refresh_controls)
 
@@ -254,7 +258,8 @@ class PreferencesDialog(FramelessDialog):
             self.preset_time_labels[n].setCursorPosition(0)
         self.refresh_change_alarm_btn()
         self.refresh_background_noise_controls()
-        self.background_sound_dialog.volume_slider.setValue(self.prefs.get(key="user_volume"))
+        for dialog in (self.alarm_sound_dialog, self.background_sound_dialog):
+            dialog.volume_slider.setValue(self.prefs.get(key=dialog.volume_key))
 
 
     def refresh_change_alarm_btn(self) -> None:
