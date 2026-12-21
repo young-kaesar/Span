@@ -335,8 +335,8 @@ class TimerPage(QWidget):
 
 
     def play_warning_notif(self) -> None:
-        title = "Warning Before End of Timer"
-        text = f"{self.warning_bfr_end} minutes remaining for the end"
+        title = "Timer ending soon"
+        text = f"{self.warning_bfr_end} minutes left"
         timeout_ms = 4500
 
         self.background_noise.duck()

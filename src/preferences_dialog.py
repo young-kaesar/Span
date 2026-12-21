@@ -12,7 +12,8 @@ from PyQt6.QtWidgets import QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushB
 
 #* Same width the preferences had as a page, so rows keep their breathing room
 PREFERENCES_MIN_WIDTH = 520
-PREF_FIELD_WIDTH = 150
+#* Narrow enough for the indented preset row to end flush with the switches
+PREF_FIELD_WIDTH = 144
 PRESET_SLOT_SIDE_GAP = 1
 SUB_OPTION_INDENT = 20
 ICON_SPACING = 2
@@ -47,7 +48,7 @@ class PreferencesDialog(FramelessDialog):
         self.play_only_row = QWidget()
         self.play_only_dim = helpers.make_dim_effect(self.play_only_row)
 
-        self.reset_prefs_btn = self.make_action_button("Reset to Default")
+        self.reset_prefs_btn = self.make_action_button("Restore defaults")
 
         self.alarm_sound_dialog = ChooseAlarmSoundDialog(self, prefs)
         self.background_sound_dialog = ChooseBackgroundSoundDialog(self, prefs)
@@ -67,15 +68,21 @@ class PreferencesDialog(FramelessDialog):
         body_layout = QVBoxLayout()
         body_layout.setContentsMargins(24, 16, 24, 24)
         body_layout.setSpacing(16)
-        body_layout.addLayout(self.row("When clicking the close button, minimize to tray", None, self.close_to_tray_switch))
-        body_layout.addLayout(self.row("Add preset times to timer page", None, self.show_presets_switch))
+        body_layout.addLayout(self.row("Minimize to tray when closed", None, self.close_to_tray_switch))
+        body_layout.addLayout(self.row("Show preset times", None, self.show_presets_switch))
         body_layout.addWidget(self.preset_fields_row)
-        body_layout.addLayout(self.row("Warning before end", self.make_info_icon("test 123"), self.warning_bfr_end))
+        body_layout.addLayout(self.row(
+            "Notify before the timer ends",
+            self.make_info_icon("Sends a notification with a sound this long before the timer ends"),
+            self.warning_bfr_end,
+        ))
         body_layout.addLayout(self.row("Alarm sound", None, self.change_alarm_btn))
-        body_layout.addLayout(self.row("Background Noise", None, self.background_noise_btn))
-        #* Indented under Background Noise, the option it belongs to
+        body_layout.addLayout(self.row("Background sound", None, self.background_noise_btn))
+        #* Indented under Background sound, the option it belongs to
         play_only_layout = self.row(
-            "Only play while the timer is running", self.make_info_icon("test 456"), self.play_only_when_timer_on,
+            "Only play while the timer is running",
+            self.make_info_icon("Pauses along with the timer. Turn it off to keep the sound playing while Span is open"),
+            self.play_only_when_timer_on,
             indent=SUB_OPTION_INDENT,
         )
         play_only_layout.setContentsMargins(0, 0, 0, 0)
@@ -116,10 +123,11 @@ class PreferencesDialog(FramelessDialog):
         return layout
 
 
+    #* Indented under its switch, like the play-only option under Background sound
     def make_preset_fields_row(self) -> QWidget:
         row = QWidget()
         layout = QHBoxLayout(row)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(SUB_OPTION_INDENT, 0, 0, 0)
         layout.setSpacing(10)
         for n in PRESET_SLOTS:
             column = QVBoxLayout()

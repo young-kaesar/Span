@@ -3,6 +3,7 @@ from PyQt6.QtWidgets import QApplication, QGraphicsOpacityEffect
 from PyQt6.QtGui import QColor, QFontDatabase, QPainter, QPixmap
 from config import ICONS, FONT_PATH
 from style import STYLESHEET, WINDOW_BG_COLOR, WINDOW_RADIUS, DIM_OPACITY
+from tooltip import ToolTips
 
 
 def sound_label(key: str, sounds: dict, no_sound: str, default_key: str | None = None) -> str:
@@ -15,6 +16,8 @@ def apply_app_look(app: QApplication) -> None:
     QFontDatabase.addApplicationFont(str(FONT_PATH))
     app.setStyle("Fusion")
     app.setStyleSheet(STYLESHEET)
+    #* Parented to the app, which keeps it alive
+    app.installEventFilter(ToolTips(app))
 
 
 def refresh_style(widget) -> None:

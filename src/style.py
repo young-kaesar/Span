@@ -35,12 +35,11 @@ QSizeGrip {
 
 /* ---------- TOOLTIPS & MENUS ---------- */
 
-QToolTip {
+QLabel#tooltip-body {
     color: #f0f6ff;
     background-color: #1d1d2a;
-    border: 1px solid #f0f6ff;
-    border-radius: 4px;
-    padding: 4px;
+    border-radius: 8px;
+    padding: 8px 10px;
 }
 
 QMenu {

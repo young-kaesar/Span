@@ -17,7 +17,7 @@ class AlarmPage(QWidget):
         self.alarm_page_timer = QTimer(self)
         self.alarm_page_timer.setInterval(1000)
 
-        self.current_time_txt = QLabel("Time now", self)
+        self.current_time_txt = QLabel("Current time", self)
         self.current_time_value = QLabel(self)
 
         self.repeat_btn = self.make_alarm_button("Repeat", "restart_btn", "btn-repeat")

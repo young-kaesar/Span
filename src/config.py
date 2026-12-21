@@ -19,11 +19,11 @@ DEFAULT_PREFERENCES = {
 
     "show_presets": False,
     "preset_time_01": "00:30:00",
-    "preset_label_01": "Language Learning",
+    "preset_label_01": "Quick",
     "preset_time_02": "01:00:00",
-    "preset_label_02": "Reading Session",
+    "preset_label_02": "Intermediate",
     "preset_time_03": "03:00:00",
-    "preset_label_03": "Work Stuff",
+    "preset_label_03": "Deep",
 
     "warning_bfr_end": 0,
 

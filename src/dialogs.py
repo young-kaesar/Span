@@ -194,11 +194,11 @@ class ResetToDefaultConfirmationDialog(FramelessDialog):
     def __init__(self, parent: QWidget, prefs: Preferences):
         super().__init__(parent, prefs, width=320, height=260)
 
-        self.lbl = QLabel("Are you sure you want to reset all current saved preferences?", self)
+        self.lbl = QLabel("Restore all preferences and the window size to their defaults?", self)
         self.lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl.setWordWrap(True)
 
-        self.yes_btn = QPushButton("Yes", self)
+        self.yes_btn = QPushButton("Restore", self)
         self.no_btn = QPushButton("Cancel", self)
         self.yes_btn.setObjectName("btn-action")
         self.no_btn.setObjectName("btn-action")
