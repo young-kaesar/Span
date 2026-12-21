@@ -1,11 +1,12 @@
 import helpers
 from preferences import Preferences
 from notifier import send_notification
-from alarm_audio import AlarmPlayer
+from alarm_audio import AlarmPlayer, NotificationSound
 from background_audio import BackgroundPlayer
 from hover_glow import HoverGlow
+from preset_button import PresetButton
 from time_entry import DigitSlot, TimeEntry, to_digits, total_seconds, MAX_SECONDS
-from config import ICONS, PRESET_SLOTS, preset_time_key, preset_label_key
+from config import APP_ID, ICONS, PRESET_SLOTS, preset_time_key, preset_label_key
 
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtGui import QIcon, QShortcut, QKeySequence
@@ -19,7 +20,9 @@ from PyQt6.QtWidgets import (
 TICK_MS = 1000
 MIDNIGHT = QTime(0, 0, 0)
 PRESET_LABEL_MAX_CHARS = 20
-PRESET_BTN_SIZE = (128, 52)
+#* Three of these, their gaps and the page margins add up to exactly the default window width (440px).
+#* Any wider and switching presets on would widen the window, visibly shifting everything to the right
+PRESET_BTN_SIZE = (124, 52)
 PRESET_STRIP_HEIGHT = PRESET_BTN_SIZE[1] + 24
 #* With presets switched off the clock sits this much above the middle. Exactly centered, the
 #* buttons under it outweigh the empty space above; with presets on, they balance each other
@@ -60,7 +63,7 @@ class TimerPage(QWidget):
         self.resume_ms = TICK_MS
 
         self.warning_bfr_end = self.prefs.get(key="warning_bfr_end")
-        self.notif_sound = AlarmPlayer(sound_key="warning_bfr_end_notif")
+        self.notif_sound = NotificationSound(sound_key="warning_bfr_end_notif")
         self.alarm_sound = AlarmPlayer(sound_key=self.prefs.get("alarm_sound"))
         self.background_noise = BackgroundPlayer(sound_key=self.prefs.get("background_noise"), prefs=prefs)
         self.background_noise_constantly_decision(only_with_timer=self.prefs.get(key="play_only_when_timer_on"))
@@ -199,7 +202,7 @@ class TimerPage(QWidget):
     #> ――――――――――――――― PRESET BUTTONS ―――――――――――――――
 
     def make_preset_button(self, n: int) -> QPushButton:
-        button = QPushButton()
+        button = PresetButton()
         button.setObjectName("btn-preset")
         button.setFixedSize(*PRESET_BTN_SIZE)
         button.clicked.connect(lambda _checked: self.start_from_preset(self.prefs.get(key=preset_time_key(n))))
@@ -343,10 +346,10 @@ class TimerPage(QWidget):
         QTimer.singleShot(timeout_ms, self.background_noise.restore_volume)
 
         icon_path = str(ICONS["logo"])
-        sent = send_notification(title, text, icon=icon_path, timeout_ms=timeout_ms)
+        sent = send_notification(title, text, icon=icon_path, timeout_ms=timeout_ms, desktop_entry=APP_ID)
         if not sent and self.tray_icon.isVisible():
             self.tray_icon.showMessage(title, text, QIcon(icon_path), timeout_ms)
-        self.notif_sound.play_once()
+        self.notif_sound.play()
 
     #> ――――――――――――――― DIGITS DISPLAY ―――――――――――――――
 

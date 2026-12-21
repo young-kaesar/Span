@@ -1,10 +1,20 @@
+import getpass
+import os
 import re
 from pathlib import Path
 from PyQt6.QtCore import QDir
 
-TEMP_LOCK_DIR = QDir.tempPath() + "/span.lock"
+#* Must match the installed launcher's file name (span.desktop): it's how the desktop finds the app's
+#* name and icon, for the taskbar on Wayland and for notifications
+APP_ID = "span"
 
-INSTANCE_SOCKET_NAME = "span-single-instance"
+#* One instance per user, not per computer: on Linux everyone shares the same temp folder.
+#* Windows has no getuid
+USER_ID = os.getuid() if hasattr(os, "getuid") else getpass.getuser()
+
+TEMP_LOCK_DIR = f"{QDir.tempPath()}/span-{USER_ID}.lock"
+
+INSTANCE_SOCKET_NAME = f"span-single-instance-{USER_ID}"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -70,7 +80,6 @@ ALARM_SOUNDS = {
 
 NOTIFICATION_SOUND_KEYS = {"warning_bfr_end_notif"}
 
-INFINITE_LOOP = -2
 PREVIEW_LOOP = 3
 
 NO_SOUND = "None"

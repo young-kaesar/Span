@@ -24,6 +24,15 @@ def test_default_size_respects_preset_buttons_width(qtbot, settings_path):
     assert second.width() >= second.minimumSizeHint().width()
 
 
+def test_switching_presets_on_keeps_the_default_size(qtbot, base):
+    base.show()
+    qtbot.waitExposed(base)
+    base.prefs.set("show_presets", True)
+    #* Off again once the presets have faded in, and by then the window has made room for them
+    qtbot.waitUntil(lambda: not base.timer_page.presets_opacity.isEnabled(), timeout=1000)
+    assert base.size() == DEFAULT_SIZE
+
+
 def test_resized_window_reopens_at_the_same_size(qtbot, settings_path):
     first_opening = make_base(qtbot, settings_path)
     first_opening.resize(500, 470)

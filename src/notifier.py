@@ -3,7 +3,7 @@ from PyQt6.QtCore import QMetaType
 try:
     from PyQt6.QtDBus import QDBus, QDBusArgument, QDBusConnection, QDBusMessage
 except ImportError:
-    QDbus = None
+    QDBus = None
 
 
 SERVICE = "org.freedesktop.Notifications"

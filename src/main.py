@@ -7,7 +7,7 @@ from title_bars import TitleBar
 from pages import TimerPage, AlarmPage
 from preferences_dialog import PreferencesDialog
 from edge_resizer import EdgeResizer
-from config import TEMP_LOCK_DIR, INSTANCE_SOCKET_NAME, ICONS
+from config import APP_ID, TEMP_LOCK_DIR, INSTANCE_SOCKET_NAME, ICONS
 
 from PyQt6.QtGui import QIcon, QGuiApplication
 from PyQt6.QtCore import QSettings, QStandardPaths, QCoreApplication, Qt, QLockFile, QSize, QByteArray, QEvent
@@ -17,7 +17,6 @@ from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QStackedWidget, 
 
 #TODO ADD THE ACTUAL BACKGROUND SOUNDS BESIDE BROWN NOISE AND FIX BAD LOOPS ON ALARMS
 #TODO PLACE COPYRIGHT MENTION AND MAKE AN ABOUT DIALOG FROM AN ICON BTN
-#TODO FIND OUT WHY ON MY LAPTOP THE ALARM SOUND IS LOW, BUT NOT BACKGROUND NOISE
 
 
 #* First launch size, a bit roomier than the minimum. Later launches reopen at the last saved size
@@ -62,7 +61,8 @@ class Base(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setObjectName("base")
 
-        #* There's no native title bar, but these two are still used for the taskbar icon
+        #* There's no native title bar, but these two are still used for the taskbar icon.
+        #* On Wayland the icon comes from the launcher instead, see APP_ID
         self.setWindowTitle("Span")
         self.setWindowIcon(QIcon(str(ICONS["logo"])))
 
@@ -312,6 +312,8 @@ class Base(QWidget):
 
 
 def main():
+    #* Before the app exists: Qt registers this id with the desktop as soon as it starts
+    QGuiApplication.setDesktopFileName(APP_ID)
     app = QApplication(sys.argv)
     helpers.apply_app_look(app)
 

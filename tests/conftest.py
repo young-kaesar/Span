@@ -2,6 +2,7 @@ import pytest
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import Qt, QStandardPaths, QSettings
 from main import Base
+from alarm_audio import AlarmPlayer
 import helpers
 
 
@@ -36,6 +37,12 @@ def app_style(qapp):
 def reset_quit_policy():
     yield
     QApplication.setQuitOnLastWindowClosed(True)
+
+
+#* Many tests let a countdown finish, which would ring the alarm out loud
+@pytest.fixture(autouse=True)
+def silent_alarm(monkeypatch):
+    monkeypatch.setattr(AlarmPlayer, "_play", lambda self, loops: None)
 
 
 @pytest.fixture
