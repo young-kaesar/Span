@@ -1,7 +1,7 @@
 #* Colors used from Python code (custom painting, palettes, third party widgets)
 #* that the stylesheet below can't reach
 WINDOW_BG_COLOR = "#13131c"
-WINDOW_RADIUS = 20
+WINDOW_RADIUS = 16
 PLACEHOLDER_COLOR = "#55556E"
 #* The timer digits' red, when start is pressed with no time set
 ERROR_COLOR = "#a63040"
@@ -60,7 +60,7 @@ QMenu::item:selected {
     color: #FFFFFF;
 }
 
-/* ---------- TITLE BAR BUTTONS (preferences dots, minimize, close) ---------- */
+/* ---------- TITLE BAR BUTTONS (preferences dots, minimize, maximize, close) ---------- */
 
 QPushButton#btn-title, QPushButton#btn-close {
     background: transparent;

@@ -64,6 +64,6 @@ def test_clicking_buttons_leaves_focus_in_the_time_fields(qtbot, base):
     press_start_btn(qtbot, base)
     press_cancel_btn(qtbot, base)
     assert any(field.hasFocus() for field in base.timer_page.digits_fields)
-    for btn in (base.title_bar.preferences_btn, base.title_bar.minimize_btn, base.title_bar.close_btn,
+    for btn in (base.title_bar.preferences_btn, base.title_bar.minimize_btn, base.title_bar.maximize_btn, base.title_bar.close_btn,
                 base.timer_page.start_and_pause_btn, base.timer_page.cancel_btn):
         assert btn.focusPolicy() == Qt.FocusPolicy.NoFocus

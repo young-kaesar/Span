@@ -8,6 +8,7 @@ from pages import TimerPage, AlarmPage
 from preferences_dialog import PreferencesDialog
 from edge_resizer import EdgeResizer
 from config import APP_ID, TEMP_LOCK_DIR, INSTANCE_SOCKET_NAME, ICONS
+from style import WINDOW_RADIUS
 
 from PyQt6.QtGui import QIcon, QGuiApplication
 from PyQt6.QtCore import QSettings, QStandardPaths, QCoreApplication, Qt, QLockFile, QSize, QByteArray, QEvent, QTimer
@@ -106,6 +107,7 @@ class Base(QWidget):
         QApplication.instance().aboutToQuit.connect(self.settings.sync)
 
         self.update_tray()
+        self.title_bar.set_maximize_enabled(self.prefs.get("show_maximize_btn"))
         self.update_presets(enabled=self.prefs.get("show_presets"))
         #* After update_presets, so the minimum size already accounts for the preset buttons
         self.restore_window_geometry()
@@ -113,7 +115,8 @@ class Base(QWidget):
     #> ――――――――――――――― FRAMELESS WINDOW ―――――――――――――――
 
     def paintEvent(self, event) -> None:
-        helpers.paint_rounded_background(self)
+        #* Square corners while maximized, or the desktop would show through them
+        helpers.paint_rounded_background(self, radius=0 if self.isMaximized() else WINDOW_RADIUS)
 
     #> ――――――――――――――― WINDOW SIZE BETWEEN LAUNCHES ―――――――――――――――
 
@@ -164,6 +167,12 @@ class Base(QWidget):
     def apply_preference(self, key: str, value) -> None:
         if key == "close_to_tray":
             self.update_tray()
+
+        elif key == "show_maximize_btn":
+            self.title_bar.set_maximize_enabled(value)
+            #* Without the button there would be no obvious way back
+            if not value and self.isMaximized():
+                self.showNormal()
 
         elif key == "show_presets":
             self.update_presets(enabled=value)
@@ -294,6 +303,9 @@ class Base(QWidget):
         super().changeEvent(event)
         if event.type() == QEvent.Type.WindowStateChange:
             self.refresh_tray_window_action()
+            #* Dragged out of maximized, the window is painted at its new size before it hears about the
+            #* change, so the corners have to be painted again (see paintEvent)
+            self.update()
 
 
     def quit_app(self) -> None:

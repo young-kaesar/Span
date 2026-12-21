@@ -26,12 +26,12 @@ def refresh_style(widget) -> None:
 
 
 #* Frameless windows are translucent, so their rounded background is painted by hand
-def paint_rounded_background(widget) -> None:
+def paint_rounded_background(widget, radius: int = WINDOW_RADIUS) -> None:
     painter = QPainter(widget)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setBrush(QColor(WINDOW_BG_COLOR))
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.drawRoundedRect(widget.rect(), WINDOW_RADIUS, WINDOW_RADIUS)
+    painter.drawRoundedRect(widget.rect(), radius, radius)
 
 
 def icon_pixmap(icon_key: str, width: int) -> QPixmap:

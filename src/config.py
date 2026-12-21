@@ -27,6 +27,7 @@ FONT_PATH = BASE_DIR / "static" / "fonts" / "InterVariable.ttf"
 DEFAULT_PREFERENCES = {
     "close_to_tray": False,
     "minimize_on_start": False,
+    "show_maximize_btn": False,
 
     "show_presets": False,
     "preset_time_01": "00:30:00",
@@ -108,6 +109,7 @@ ICONS = {
     "info": ICONS_PATH / "info.svg",
     "logo": ICONS_PATH / "logo.svg",
     "logo_tray": ICONS_PATH / "logo-tray.svg",
+    "maximize_btn": ICONS_PATH / "maximize-btn.svg",
     "minimize_btn": ICONS_PATH / "minimize-btn.svg",
     "pause_btn": ICONS_PATH / "pause-btn.svg",
     "restart_btn": ICONS_PATH / "restart-btn.svg",
