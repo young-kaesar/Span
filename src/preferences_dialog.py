@@ -29,6 +29,7 @@ class PreferencesDialog(FramelessDialog):
         self.combos: dict[str, QComboBox] = {}
 
         self.close_to_tray_switch = self.make_switch(key="close_to_tray")
+        self.minimize_on_start_switch = self.make_switch(key="minimize_on_start")
 
         self.show_presets_switch = self.make_switch(key="show_presets")
         self.preset_time_fields: dict[int, TimeEdit] = {n: self.make_preset_time_field(n) for n in PRESET_SLOTS}
@@ -69,6 +70,7 @@ class PreferencesDialog(FramelessDialog):
         body_layout.setContentsMargins(24, 16, 24, 24)
         body_layout.setSpacing(16)
         body_layout.addLayout(self.row("Minimize to tray when closed", None, self.close_to_tray_switch))
+        body_layout.addLayout(self.row("Automatically minimize when the timer starts or resumes", None, self.minimize_on_start_switch))
         body_layout.addLayout(self.row("Show preset times", None, self.show_presets_switch))
         body_layout.addWidget(self.preset_fields_row)
         body_layout.addLayout(self.row(

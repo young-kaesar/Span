@@ -26,6 +26,7 @@ FONT_PATH = BASE_DIR / "static" / "fonts" / "InterVariable.ttf"
 
 DEFAULT_PREFERENCES = {
     "close_to_tray": False,
+    "minimize_on_start": False,
 
     "show_presets": False,
     "preset_time_01": "00:30:00",

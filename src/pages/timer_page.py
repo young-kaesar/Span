@@ -45,6 +45,8 @@ COLON_WIDTH = 22
 
 class TimerPage(QWidget):
     alarm_signal = pyqtSignal()
+    #* Every time the countdown gets going: a new one, or one resumed from a pause
+    timer_started_signal = pyqtSignal()
 
     def __init__(self, prefs: Preferences, tray_icon: QSystemTrayIcon):
         super().__init__()
@@ -445,6 +447,7 @@ class TimerPage(QWidget):
         self.set_fields_read_only(True)
         self.start_and_pause_glow.set_icon(self.pause_icon)
         self.cancel_btn.setEnabled(True)
+        self.timer_started_signal.emit()
 
 
     def clear_timer(self) -> None:

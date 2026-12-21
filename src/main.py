@@ -10,7 +10,7 @@ from edge_resizer import EdgeResizer
 from config import APP_ID, TEMP_LOCK_DIR, INSTANCE_SOCKET_NAME, ICONS
 
 from PyQt6.QtGui import QIcon, QGuiApplication
-from PyQt6.QtCore import QSettings, QStandardPaths, QCoreApplication, Qt, QLockFile, QSize, QByteArray, QEvent
+from PyQt6.QtCore import QSettings, QStandardPaths, QCoreApplication, Qt, QLockFile, QSize, QByteArray, QEvent, QTimer
 from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QStackedWidget, QSystemTrayIcon, QMenu, QDialog
 
 
@@ -23,6 +23,8 @@ from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QStackedWidget, 
 DEFAULT_SIZE = QSize(440, 440)
 #* Kept outside DEFAULT_PREFERENCES: it isn't a preference, but "Reset to Default" still clears it
 GEOMETRY_KEY = "window/geometry"
+#* Just long enough to see the timer start (and the presets fade out) before the window goes
+MINIMIZE_DELAY_MS = 300
 
 def make_settings() -> QSettings:
     prefs_dir = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
@@ -47,6 +49,11 @@ class Base(QWidget):
         self.alarm_page = AlarmPage()
         self.stack = QStackedWidget(self)
         self.edge_resizer = EdgeResizer(self)
+        #* Open but not showing: minimized, or on Wayland also fully covered. See eventFilter
+        self.out_of_sight = False
+        self.minimize_delay = QTimer(self)
+        self.minimize_delay.setSingleShot(True)
+        self.minimize_delay.setInterval(MINIMIZE_DELAY_MS)
 
         self.initUI()
 
@@ -81,6 +88,8 @@ class Base(QWidget):
 
         #* When the time's up, the signal changes to the separate alarm page
         self.timer_page.alarm_signal.connect(self.show_alarm_page)
+        self.timer_page.timer_started_signal.connect(self.minimize_delay.start)
+        self.minimize_delay.timeout.connect(self.minimize_if_wanted)
         self.alarm_page.stop_btn_signal.connect(self.stop_timer_alarm)
         self.alarm_page.repeat_btn_signal.connect(self.repeat_timer)
 
@@ -227,7 +236,7 @@ class Base(QWidget):
 
 
     def is_on_screen(self) -> bool:
-        return self.isVisible() and not self.isMinimized()
+        return self.isVisible() and not self.isMinimized() and not self.out_of_sight
 
 
     def toggle_from_tray(self) -> None:
@@ -260,7 +269,18 @@ class Base(QWidget):
         super().showEvent(event)
         #* Here because the native window only exists once shown
         self.edge_resizer.watch()
+        self.windowHandle().installEventFilter(self)
+        self.out_of_sight = False
         self.refresh_tray_window_action()
+
+
+    #* On Wayland isMinimized() stays False even while minimized. The native window losing its
+    #* exposure is the only sign of it
+    def eventFilter(self, obj, event) -> bool:
+        if event.type() == QEvent.Type.Expose:
+            self.out_of_sight = not obj.isExposed()
+            self.refresh_tray_window_action()
+        return False
 
 
     def hideEvent(self, event) -> None:
@@ -279,8 +299,23 @@ class Base(QWidget):
         QApplication.quit()
 
 
+    #* Same as the title bar's minimize button, so it doesn't depend on the tray. During the delay the
+    #* timer may have been paused or cancelled, or the window closed to the tray: then it's left alone
+    def minimize_if_wanted(self) -> None:
+        wanted = self.prefs.get(key="minimize_on_start") and self.timer_page.timer.isActive()
+        if wanted and self.is_on_screen():
+            self.showMinimized()
+
+
     def reveal(self) -> None:
-        self.showNormal()
+        if self.out_of_sight and QGuiApplication.platformName() == "wayland":
+            #* Wayland lets a window minimize itself but not undo it, so it's closed and opened again.
+            #* Its dialogs would be left behind on their own
+            self.close_dialogs()
+            self.hide()
+        #* Not showNormal(), which would also undo a maximized window
+        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
+        self.show()
         self.raise_()
         self.activateWindow()
 
