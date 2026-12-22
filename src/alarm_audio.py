@@ -1,9 +1,15 @@
 from PyQt6.QtCore import QObject, QUrl
 from PyQt6.QtMultimedia import QAudioOutput, QMediaPlayer, QSoundEffect
-from config import ALARM_SOUNDS, PREVIEW_LOOP
+from config import ALARM_SOUNDS, NOTIFICATION_SOUND, PREVIEW_LOOP
+from loop_player import LoopPlayer
 
 #* On top of the "System Sounds" volume. At full volume this short sound is startling
 NOTIFICATION_VOLUME = 0.5
+
+#* How long before the notification to start waking the output up
+WAKE_OUTPUT_SECS = 3
+#* Since the last wake_output(), which comes a second before the sound. Long enough to cover it too
+KEEP_AWAKE_MS = 3000
 
 
 class AlarmPlayer(QObject):
@@ -63,11 +69,18 @@ class NotificationSound(QObject):
     """The short sound that comes with a notification. Follows the "System Sounds" volume,
     like any other app's notifications."""
 
-    def __init__(self, sound_key: str):
+    def __init__(self):
         super().__init__()
         self.effect = QSoundEffect(self)
-        self.effect.setSource(QUrl.fromLocalFile(str(ALARM_SOUNDS[sound_key])))
+        self.effect.setSource(QUrl.fromLocalFile(str(NOTIFICATION_SOUND)))
         self.effect.setVolume(NOTIFICATION_VOLUME)
+        self.waker = LoopPlayer(self)
+
+
+    #* Outputs sleep after a few seconds of silence, and Bluetooth ones take a moment to wake up.
+    #* This sound is so short that it would be over, or half over, by then
+    def wake_output(self) -> None:
+        self.waker.play_silence(KEEP_AWAKE_MS)
 
 
     def play(self) -> None:

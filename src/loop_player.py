@@ -161,7 +161,6 @@ class LoopPlayer(QObject):
 
         self.output_off_timer = QTimer(self)
         self.output_off_timer.setSingleShot(True)
-        self.output_off_timer.setInterval(OUTPUT_OFF_AFTER_MS)
         self.output_off_timer.timeout.connect(self.close_output)
 
 
@@ -181,12 +180,21 @@ class LoopPlayer(QObject):
             self.open_output()
 
 
+    #* Keeps the output on without a sound. Calling it again extends it
+    def play_silence(self, duration_ms: int) -> None:
+        if self.playing:
+            return
+        if self.sink is None:
+            self.open_output()
+        self.output_off_timer.start(duration_ms)
+
+
     #* play() carries on from here
     def pause(self) -> None:
         self.playing = False
         self.stream.wanted = None
         if self.sink is not None:
-            self.output_off_timer.start()
+            self.output_off_timer.start(OUTPUT_OFF_AFTER_MS)
 
 
     #* play() starts over

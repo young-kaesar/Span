@@ -1,7 +1,7 @@
 import helpers
 from preferences import Preferences
 from notifier import send_notification
-from alarm_audio import AlarmPlayer, NotificationSound
+from alarm_audio import AlarmPlayer, NotificationSound, WAKE_OUTPUT_SECS
 from background_audio import BackgroundPlayer
 from hover_glow import HoverGlow
 from preset_button import PresetButton
@@ -64,7 +64,7 @@ class TimerPage(QWidget):
         self.resume_ms = TICK_MS
 
         self.warning_bfr_end = self.prefs.get(key="warning_bfr_end")
-        self.notif_sound = NotificationSound(sound_key="warning_bfr_end_notif")
+        self.notif_sound = NotificationSound()
         self.alarm_sound = AlarmPlayer(sound_key=self.prefs.get("alarm_sound"), prefs=prefs)
         self.background_noise = BackgroundPlayer(sound_key=self.prefs.get("background_noise"), prefs=prefs)
         self.background_noise_constantly_decision(only_with_timer=self.prefs.get(key="play_only_when_timer_on"))
@@ -492,8 +492,12 @@ class TimerPage(QWidget):
         self.show_time(self.time)
 
         #* If the warning is on and the remaining time equals it, warn the user
-        if self.warning_bfr_end and self.time.addSecs(-self.warning_bfr_end * 60) == MIDNIGHT:
-            self.play_warning_notif()
+        if self.warning_bfr_end:
+            secs_to_warning = MIDNIGHT.secsTo(self.time) - self.warning_bfr_end * 60
+            if secs_to_warning == 0:
+                self.play_warning_notif()
+            elif 0 < secs_to_warning <= WAKE_OUTPUT_SECS:
+                self.notif_sound.wake_output()
 
         if self.time == MIDNIGHT:
             self.clear_timer()

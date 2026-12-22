@@ -20,6 +20,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 ALARMS_DIR = BASE_DIR / "static" / "audio" / "alarms"
 BACKGROUND_DIR = BASE_DIR / "static" / "audio" / "background"
+NOTIFICATION_DIR = BASE_DIR / "static" / "audio" / "notification"
 ICONS_PATH = BASE_DIR / "static" / "images" / "icons"
 #* Bundled so the app looks the same on any system (SIL Open Font License, see Inter-LICENSE.txt)
 FONT_PATH = BASE_DIR / "static" / "fonts" / "InterVariable.ttf"
@@ -71,17 +72,16 @@ WARNING_OPTIONS = {
     "20 min": 20,
 }
 
+#* The dialogs list them by name, not in this order
 ALARM_SOUNDS = {
-    "alarm1": ALARMS_DIR / "rush.wav",
-    "alarm2": ALARMS_DIR / "electronic-cuckoo-clock.wav",
-    "alarm3": ALARMS_DIR / "quest.wav",
-    "alarm4": ALARMS_DIR / "the-little-dwarf.wav",
-    "alarm5": ALARMS_DIR / "wake-up-will-you.wav",
-
-    "warning_bfr_end_notif": ALARMS_DIR / "notif.wav",
+    "alarm1": ALARMS_DIR / "gentle-reminder.wav",
+    "alarm2": ALARMS_DIR / "airplane-cabin.wav",
+    "alarm3": ALARMS_DIR / "kalimba-melody.wav",
+    "alarm4": ALARMS_DIR / "marimba-ringtone.wav",
 }
 
-NOTIFICATION_SOUND_KEYS = {"warning_bfr_end_notif"}
+#* Plays with the "ending soon" notification
+NOTIFICATION_SOUND = NOTIFICATION_DIR / "default.wav"
 
 PREVIEW_LOOP = 3
 
@@ -96,7 +96,7 @@ BACKGROUND_SOUNDS = {
 
 CHOICES = {
     "warning_bfr_end": list(WARNING_OPTIONS.values()),
-    "alarm_sound": [NO_SOUND, *(key for key in ALARM_SOUNDS if key not in NOTIFICATION_SOUND_KEYS)],
+    "alarm_sound": [NO_SOUND, *ALARM_SOUNDS],
     "background_noise": [NO_SOUND, *(key for key in BACKGROUND_SOUNDS)],
 }
 

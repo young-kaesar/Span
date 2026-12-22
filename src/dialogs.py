@@ -91,6 +91,12 @@ class JumpSlider(QSlider):
                                             event.buttons(), event.modifiers()))
 
 
+def default_first(keys: list[str], sounds: dict, default_key: str) -> list[str]:
+    """The default sound first, the rest by name"""
+    rest = (key for key in keys if key != default_key)
+    return [default_key, *sorted(rest, key=lambda key: helpers.sound_label(key, sounds, NO_SOUND).casefold())]
+
+
 class SoundChoiceDialog(FramelessDialog):
     """One radio button per sound, with a volume slider below. Picking a sound saves it under pref_key
     and plays a preview; the volume is saved under volume_key, which the player follows by itself"""
@@ -191,15 +197,15 @@ class SoundChoiceDialog(FramelessDialog):
 
 class ChooseAlarmSoundDialog(SoundChoiceDialog):
     def __init__(self, parent: QWidget, prefs: Preferences):
-        alarm_keys = [key for key in CHOICES["alarm_sound"] if key != NO_SOUND]
+        default_key = DEFAULT_PREFERENCES["alarm_sound"]
         super().__init__(
             parent, prefs,
             pref_key="alarm_sound",
             volume_key="alarm_volume",
             sounds=ALARM_SOUNDS,
-            keys=[*alarm_keys, NO_SOUND],
+            keys=default_first(CHOICES["alarm_sound"], ALARM_SOUNDS, default_key),
             player=AlarmPlayer(sound_key="", prefs=prefs),
-            default_key=DEFAULT_PREFERENCES["alarm_sound"],
+            default_key=default_key,
         )
 
 
@@ -214,7 +220,7 @@ class ChooseBackgroundSoundDialog(SoundChoiceDialog):
             pref_key="background_noise",
             volume_key="user_volume",
             sounds=BACKGROUND_SOUNDS,
-            keys=CHOICES["background_noise"],
+            keys=default_first(CHOICES["background_noise"], BACKGROUND_SOUNDS, DEFAULT_PREFERENCES["background_noise"]),
             player=BackgroundPlayer(sound_key="", prefs=prefs),
         )
 

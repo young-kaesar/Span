@@ -116,6 +116,20 @@ def test_timeout_signal_drives_the_display(qtbot, base):
 
 
 
+#* Bluetooth headphones would otherwise miss the start of the notification's sound, or all of it
+def test_output_is_woken_up_right_before_the_warning(qtbot, base, monkeypatch):
+    page = base.timer_page
+    page.warning_bfr_end = 5
+    calls = []
+    monkeypatch.setattr(page.notif_sound, "wake_output", lambda: calls.append("wake"))
+    monkeypatch.setattr(page, "play_warning_notif", lambda: calls.append("warning"))
+
+    set_timer_fields(base, m="05", s="05")
+    press_start_btn(qtbot, base)
+    tick(base, 7)
+    assert calls == ["wake", "wake", "wake", "warning"]
+
+
 def test_cancel_button_clears_all(qtbot, base):
     set_timer_fields(base, s="10")
     press_start_btn(qtbot, base)
