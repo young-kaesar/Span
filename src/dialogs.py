@@ -3,13 +3,15 @@ from preferences import Preferences
 from alarm_audio import AlarmPlayer
 from background_audio import BackgroundPlayer
 from title_bars import DialogTitleBar
+from radio_button import RadioButton
+from style import RADIO_COLORS
 from config import ALARM_SOUNDS, BACKGROUND_SOUNDS, CHOICES, DEFAULT_PREFERENCES, ICONS, NO_SOUND
 
 from PyQt6.QtCore import Qt, QPointF, QSize, pyqtSignal
 from PyQt6.QtGui import QIcon, QMouseEvent
 from PyQt6.QtWidgets import (
     QWidget, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QRadioButton, QButtonGroup, QSlider, QStyle, QStyleOptionSlider
+    QButtonGroup, QSlider, QStyle, QStyleOptionSlider
     )
 
 
@@ -110,13 +112,14 @@ class SoundChoiceDialog(FramelessDialog):
         self.player = player
 
         self.btn_group = QButtonGroup(self)
-        self.radio_buttons: dict[str, QRadioButton] = {}
+        self.radio_buttons: dict[str, RadioButton] = {}
 
         btn_group_layout = QVBoxLayout()
-        btn_group_layout.setContentsMargins(24, 10, 24, 16)
-        btn_group_layout.setSpacing(8)
+        #* The rows' own padding lines their circles up with the volume icon below
+        btn_group_layout.setContentsMargins(12, 10, 12, 16)
+        btn_group_layout.setSpacing(1)
         for key in keys:
-            btn = QRadioButton(helpers.sound_label(key, sounds, NO_SOUND, default_key=default_key))
+            btn = RadioButton(helpers.sound_label(key, sounds, NO_SOUND, default_key=default_key), **RADIO_COLORS)
             btn.clicked.connect(lambda _checked, k=key: self.save_choice_and_play_preview(sound_key=k))
             self.btn_group.addButton(btn)
             btn_group_layout.addWidget(btn)
@@ -185,6 +188,8 @@ class SoundChoiceDialog(FramelessDialog):
         saved_button = self.radio_buttons.get(self.prefs.get(key=self.pref_key))
         if saved_button:
             saved_button.setChecked(True)
+        for btn in self.radio_buttons.values():
+            btn.settle()
         super().showEvent(event)
         self.opened.emit()
 

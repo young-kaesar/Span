@@ -13,6 +13,14 @@ SWITCH_COLORS = {
     "circle_color": "#f0f6ff",
     "active_color": "#4a89d9",
 }
+RADIO_COLORS = {
+    "ring_color": "#62627e",
+    "active_color": "#4a89d9",
+    "knob_color": "#f0f6ff",
+    "text_color": "#C9C9DB",
+    "active_text_color": "#f0f6ff",
+    "hover_bg_color": "#1d1d2a",
+}
 
 STYLESHEET = """
 /* ---------- SURFACES ---------- */
@@ -268,31 +276,6 @@ QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selec
 }
 
 /* ---------- DIALOGS ---------- */
-
-QRadioButton {
-    color: #f0f6ff;
-    spacing: 10px;
-    padding: 7px 2px;
-}
-
-QRadioButton:hover {
-    color: #FFFFFF;
-}
-
-QRadioButton::indicator {
-    width: 14px;
-    height: 14px;
-    border-radius: 7px;
-    background: #212130;
-}
-
-QRadioButton::indicator:hover {
-    background: #2d2d43;
-}
-
-QRadioButton::indicator:checked {
-    background-color: #4a89d9;
-}
 
 QPushButton#btn-volume {
     background: transparent;
