@@ -1,15 +1,22 @@
+from unittest.mock import Mock
+
 import pytest
 from PyQt6.QtCore import QPoint, QSize, Qt
 from PyQt6.QtGui import QGuiApplication
 
-from main import DEFAULT_SIZE, GEOMETRY_KEY
+from main import DEFAULT_SIZE, GEOMETRY_KEY, SHADOW_ROOM_KEY
 from pages.timer_page import PRESETS_OFF_LIFT
 from tests.conftest import make_base
 from tests.test_time_entry import ink_bounds
 
 
+#* Without the room for the shadow, on desktops where the window has one
+def body_size(base):
+    return base.shadow.body().size()
+
+
 def test_first_launch_opens_at_default_size(base):
-    assert base.size() == DEFAULT_SIZE
+    assert body_size(base) == DEFAULT_SIZE
     #* The default is roomier than the minimum, not the minimum itself
     assert base.width() > base.minimumWidth()
     assert base.height() > base.minimumHeight()
@@ -30,7 +37,7 @@ def test_switching_presets_on_keeps_the_default_size(qtbot, base):
     base.prefs.set("show_presets", True)
     #* Off again once the presets have faded in, and by then the window has made room for them
     qtbot.waitUntil(lambda: not base.timer_page.presets_opacity.isEnabled(), timeout=1000)
-    assert base.size() == DEFAULT_SIZE
+    assert body_size(base) == DEFAULT_SIZE
 
 
 def test_resized_window_reopens_at_the_same_size(qtbot, settings_path):
@@ -54,11 +61,24 @@ def test_reset_to_default_resizes_now_and_on_next_launch(qtbot, settings_path):
 
     #* Presets are still fading out at this point, their width must not keep the window wider
     base.prefs.reset_all_preferences()
-    qtbot.waitUntil(lambda: base.size() == DEFAULT_SIZE)
+    qtbot.waitUntil(lambda: body_size(base) == DEFAULT_SIZE)
     assert not base.settings.contains(GEOMETRY_KEY)
     base.settings.sync()
 
-    assert make_base(qtbot, settings_path).size() == DEFAULT_SIZE
+    assert body_size(make_base(qtbot, settings_path)) == DEFAULT_SIZE
+
+
+def test_size_saved_without_a_shadow_keeps_the_body_as_big(qtbot, settings_path, monkeypatch):
+    before = make_base(qtbot, settings_path)
+    before.resize(500, 470)
+    before.save_window_geometry()
+    before.settings.setValue(SHADOW_ROOM_KEY, 0) #* As if all of it had been the body
+    before.settings.sync()
+
+    monkeypatch.setattr("window_shadow.find_set_margins", lambda: Mock())
+    after = make_base(qtbot, settings_path)
+    assert after.shadow.room > 0
+    assert body_size(after) == QSize(500, 470)
 
 
 def test_unreadable_saved_size_falls_back_to_default(qtbot, settings_path):
@@ -67,7 +87,7 @@ def test_unreadable_saved_size_falls_back_to_default(qtbot, settings_path):
     first_opening.settings.sync()
 
     second_opening = make_base(qtbot, settings_path)
-    assert second_opening.size() == DEFAULT_SIZE
+    assert body_size(second_opening) == DEFAULT_SIZE
 
 
 def test_minimum_window_is_square_without_presets(base):
@@ -98,8 +118,8 @@ def test_clock_digits_sit_in_the_middle_of_the_window(qtbot, base, presets, heig
     base.prefs.set("show_presets", presets)
     base.show()
     qtbot.waitExposed(base)
-    base.resize(base.width(), height)
-    qtbot.waitUntil(lambda: base.height() == height)
+    base.resize(base.width(), height + 2 * base.shadow.room)
+    qtbot.waitUntil(lambda: body_size(base).height() == height)
     page = base.timer_page
     page.seconds_field.clearFocus() #* The text cursor would count as ink
 

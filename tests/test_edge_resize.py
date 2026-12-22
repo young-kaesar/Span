@@ -17,8 +17,17 @@ def shown(qtbot, base):
         QGuiApplication.restoreOverrideCursor()
 
 
+#* From the body's corner: where the window has a shadow, the body starts further in
+def in_body(base, x, y):
+    return base.shadow.body().topLeft() + QPoint(x, y)
+
+
+def body_size(base):
+    return base.shadow.body().width(), base.shadow.body().height()
+
+
 def hover(base, x, y):
-    QTest.mouseMove(base.windowHandle(), QPoint(x, y))
+    QTest.mouseMove(base.windowHandle(), in_body(base, x, y))
 
 
 #* On a real Wayland session the compositor sends its own enter/leave for a newly shown window
@@ -45,15 +54,16 @@ def cursor_shape():
     (lambda w, h: (w // 2, h // 2), None),
 ])
 def test_hover_shows_the_cursor_of_the_edge_under_it(qtbot, shown, where, shape):
-    hover_expecting(qtbot, shown, *where(shown.width(), shown.height()), shape)
+    hover_expecting(qtbot, shown, *where(*body_size(shown)), shape)
 
 
 def test_resize_cursor_goes_away_off_the_edge(qtbot, shown):
-    hover_expecting(qtbot, shown, 2, shown.height() // 2, Qt.CursorShape.SizeHorCursor)
-    hover(shown, shown.width() // 2, shown.height() // 2)
+    width, height = body_size(shown)
+    hover_expecting(qtbot, shown, 2, height // 2, Qt.CursorShape.SizeHorCursor)
+    hover(shown, width // 2, height // 2)
     assert cursor_shape() is None
 
-    hover_expecting(qtbot, shown, 2, shown.height() // 2, Qt.CursorShape.SizeHorCursor)
+    hover_expecting(qtbot, shown, 2, height // 2, Qt.CursorShape.SizeHorCursor)
     QApplication.sendEvent(shown.windowHandle(), QEvent(QEvent.Type.Leave))
     assert cursor_shape() is None
 
@@ -64,17 +74,18 @@ def test_pressing_an_edge_resizes_instead_of_dragging_the_title_bar(shown, monke
     presses = []
     shown.title_bar.mousePressEvent = lambda event: presses.append(event)
 
-    QTest.mousePress(shown.windowHandle(), Qt.MouseButton.LeftButton, pos=QPoint(shown.width() // 2, 2))
-    QTest.mouseRelease(shown.windowHandle(), Qt.MouseButton.LeftButton, pos=QPoint(shown.width() // 2, 2))
+    top_edge, title_bar = (in_body(shown, body_size(shown)[0] // 2, y) for y in (2, 20))
+    QTest.mousePress(shown.windowHandle(), Qt.MouseButton.LeftButton, pos=top_edge)
+    QTest.mouseRelease(shown.windowHandle(), Qt.MouseButton.LeftButton, pos=top_edge)
     assert resizes == [Qt.Edge.TopEdge]
     assert presses == []
 
     #* Further down the title bar is the title bar again
-    QTest.mousePress(shown.windowHandle(), Qt.MouseButton.LeftButton, pos=QPoint(shown.width() // 2, 20))
+    QTest.mousePress(shown.windowHandle(), Qt.MouseButton.LeftButton, pos=title_bar)
     assert len(resizes) == 1 and len(presses) == 1
 
 
 def test_maximized_window_has_no_resize_edges(shown):
     shown.showMaximized()
-    hover(shown, 2, shown.height() // 2)
+    hover(shown, 2, body_size(shown)[1] // 2)
     assert cursor_shape() is None

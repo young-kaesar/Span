@@ -1,11 +1,12 @@
 from style import WINDOW_RADIUS
+from window_shadow import WindowShadow
 
 from PyQt6.QtGui import QCursor, QGuiApplication
 from PyQt6.QtCore import QObject, QEvent, QPoint, Qt
 from PyQt6.QtWidgets import QWidget
 
 
-#* How far in from each edge the pointer resizes instead of reaching the content
+#* How far in from each edge of the window's body the pointer resizes instead of reaching the content
 EDGE_MARGIN = 8
 #* Along an edge, this close to a corner counts as the corner. The rounded corners leave
 #* little window to aim at, so a diagonal grab shouldn't need pixel precision
@@ -32,9 +33,10 @@ class EdgeResizer(QObject):
     """Resizing from the edges of a frameless window: the matching cursor on hover, and the
     drag handed to the system (which also draws the cursor while it lasts)."""
 
-    def __init__(self, window: QWidget):
+    def __init__(self, window: QWidget, shadow: WindowShadow):
         super().__init__(window)
         self.window = window
+        self.shadow = shadow
         self.cursor_shown = False
 
 
@@ -49,8 +51,10 @@ class EdgeResizer(QObject):
         edges = Qt.Edge(0)
         if self.window.isMaximized() or self.window.isFullScreen():
             return edges
-        x, y = pos.x(), pos.y()
-        width, height = self.window.width(), self.window.height()
+        #* The bit of shadow around the body that still gets the pointer counts as the edge too
+        body = self.shadow.body()
+        x, y = pos.x() - body.x(), pos.y() - body.y()
+        width, height = body.width(), body.height()
         if not (x < EDGE_MARGIN or y < EDGE_MARGIN or x >= width - EDGE_MARGIN or y >= height - EDGE_MARGIN):
             return edges
 

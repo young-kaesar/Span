@@ -1,4 +1,4 @@
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QRect, Qt
 from PyQt6.QtWidgets import QApplication, QGraphicsOpacityEffect
 from PyQt6.QtGui import QColor, QFontDatabase, QPainter, QPixmap
 from config import ICONS, FONT_PATH
@@ -26,12 +26,13 @@ def refresh_style(widget) -> None:
 
 
 #* Frameless windows are translucent, so their rounded background is painted by hand
-def paint_rounded_background(widget, radius: int = WINDOW_RADIUS) -> None:
+#* (all of the widget unless given a rect)
+def paint_rounded_background(widget, radius: int = WINDOW_RADIUS, rect: QRect | None = None) -> None:
     painter = QPainter(widget)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setBrush(QColor(WINDOW_BG_COLOR))
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.drawRoundedRect(widget.rect(), radius, radius)
+    painter.drawRoundedRect(rect or widget.rect(), radius, radius)
 
 
 def icon_pixmap(icon_key: str, width: int) -> QPixmap:

@@ -7,16 +7,15 @@ from title_bars import TitleBar
 from pages import TimerPage, AlarmPage
 from preferences_dialog import PreferencesDialog
 from edge_resizer import EdgeResizer
+from window_shadow import WindowShadow, GRAB_ROOM
 from config import APP_ID, TEMP_LOCK_DIR, INSTANCE_SOCKET_NAME, ICONS
 from style import WINDOW_RADIUS
 
 from PyQt6.QtGui import QIcon, QGuiApplication
-from PyQt6.QtCore import QSettings, QStandardPaths, QCoreApplication, Qt, QLockFile, QSize, QByteArray, QEvent, QTimer
+from PyQt6.QtCore import QSettings, QStandardPaths, QCoreApplication, Qt, QLockFile, QSize, QByteArray, QEvent, QMargins, QTimer
 from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QStackedWidget, QSystemTrayIcon, QMenu, QDialog
 
 
-
-#TODO FIX BAD LOOPS ON ALARMS
 #TODO PLACE COPYRIGHT MENTION AND MAKE AN ABOUT DIALOG FROM AN ICON BTN
 
 
@@ -24,6 +23,9 @@ from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QStackedWidget, 
 DEFAULT_SIZE = QSize(440, 440)
 #* Kept outside DEFAULT_PREFERENCES: it isn't a preference, but "Reset to Default" still clears it
 GEOMETRY_KEY = "window/geometry"
+#* How much of the saved size is room for the shadow, on each side. It depends on the desktop, and
+#* sizes saved by older versions have none
+SHADOW_ROOM_KEY = "window/shadow_room"
 #* Just long enough to see the timer start (and the presets fade out) before the window goes
 MINIMIZE_DELAY_MS = 300
 
@@ -49,7 +51,8 @@ class Base(QWidget):
         self.timer_page = TimerPage(self.prefs, self.tray_icon)
         self.alarm_page = AlarmPage()
         self.stack = QStackedWidget(self)
-        self.edge_resizer = EdgeResizer(self)
+        self.shadow = WindowShadow(self, grab_room=GRAB_ROOM)
+        self.edge_resizer = EdgeResizer(self, self.shadow)
         #* Open but not showing: minimized, or on Wayland also fully covered. See eventFilter
         self.out_of_sight = False
         self.minimize_delay = QTimer(self)
@@ -61,7 +64,7 @@ class Base(QWidget):
 
     def initUI(self) -> None:
         main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setContentsMargins(self.shadow.margins())
         main_layout.setSpacing(0)
 
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
@@ -115,8 +118,15 @@ class Base(QWidget):
     #> ――――――――――――――― FRAMELESS WINDOW ―――――――――――――――
 
     def paintEvent(self, event) -> None:
+        self.shadow.paint(event.rect())
         #* Square corners while maximized, or the desktop would show through them
-        helpers.paint_rounded_background(self, radius=0 if self.isMaximized() else WINDOW_RADIUS)
+        helpers.paint_rounded_background(self, radius=0 if self.isMaximized() else WINDOW_RADIUS,
+                                         rect=self.shadow.body())
+
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.shadow.follow(event)
 
     #> ――――――――――――――― WINDOW SIZE BETWEEN LAUNCHES ―――――――――――――――
 
@@ -124,11 +134,14 @@ class Base(QWidget):
         geometry = self.settings.value(GEOMETRY_KEY)
         if not (isinstance(geometry, QByteArray) and self.restoreGeometry(geometry)):
             self.resize_to_default()
+        elif not self.isMaximized():
+            missing = self.shadow.room - self.settings.value(SHADOW_ROOM_KEY, 0, type=int)
+            self.resize(self.size().grownBy(QMargins(missing, missing, missing, missing)))
 
 
     #* Grows past the default if the content needs it (e.g. preset buttons showing)
     def resize_to_default(self) -> None:
-        self.resize(DEFAULT_SIZE.expandedTo(self.minimumSizeHint()))
+        self.resize(DEFAULT_SIZE.grownBy(self.shadow.margins()).expandedTo(self.minimumSizeHint()))
 
 
     #* "Reset to Default" also resets the window itself: Preferences closes, and the window goes
@@ -161,6 +174,7 @@ class Base(QWidget):
     #* Size, position (where the platform allows it, Wayland doesn't) and maximized state
     def save_window_geometry(self) -> None:
         self.settings.setValue(GEOMETRY_KEY, self.saveGeometry())
+        self.settings.setValue(SHADOW_ROOM_KEY, self.shadow.room)
 
     #> ――――――――――――――― USER SAVED PREFERENCES ―――――――――――――――
 
@@ -281,6 +295,7 @@ class Base(QWidget):
         super().showEvent(event)
         #* Here because the native window only exists once shown
         self.edge_resizer.watch()
+        self.shadow.follow(event)
         self.windowHandle().installEventFilter(self)
         self.out_of_sight = False
         self.refresh_tray_window_action()
@@ -302,6 +317,7 @@ class Base(QWidget):
 
     def changeEvent(self, event) -> None:
         super().changeEvent(event)
+        self.shadow.follow(event)
         if event.type() == QEvent.Type.WindowStateChange:
             self.refresh_tray_window_action()
             #* Dragged out of maximized, the window is painted at its new size before it hears about the
@@ -383,8 +399,11 @@ def main():
     timer_app.reveal()
 
     exit_ = app.exec()
+    messenger.server.close()
     lock.unlock()
-    sys.exit(exit_)
+    #* Not sys.exit: everything is saved by now (see aboutToQuit), and PyQt taking the windows apart one
+    #* by one often crashed when quitting with Preferences open
+    os._exit(exit_)
 
 
 if __name__ == "__main__":

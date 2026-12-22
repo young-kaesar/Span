@@ -31,7 +31,7 @@ class PreferencesDialog(FramelessDialog):
     alarm_dialog_toggled = pyqtSignal(bool)
 
     def __init__(self, parent: QWidget, prefs: Preferences):
-        super().__init__(parent, prefs)
+        super().__init__(parent, prefs, with_shadow=True)
 
         self.switches: dict[str, Switch] = {}
         self.combos: dict[str, QComboBox] = {}
@@ -228,6 +228,11 @@ class PreferencesDialog(FramelessDialog):
         combo.setFixedWidth(65)
         #* The default list delegate draws items like a menu and ignores the stylesheet's ::item rules
         combo.setItemDelegate(QStyledItemDelegate(combo))
+        #* The list opens in a window of its own, square and opaque: it would show behind the rounded corners
+        popup = combo.view().window()
+        popup.setWindowFlag(Qt.WindowType.FramelessWindowHint)
+        popup.setWindowFlag(Qt.WindowType.NoDropShadowWindowHint)
+        popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
         #* e.g. label="5 min" and value=5
         for label, value in options.items():

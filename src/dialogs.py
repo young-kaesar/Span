@@ -4,10 +4,11 @@ from alarm_audio import AlarmPlayer
 from background_audio import BackgroundPlayer
 from title_bars import DialogTitleBar
 from radio_button import RadioButton
+from window_shadow import WindowShadow
 from style import RADIO_COLORS
 from config import ALARM_SOUNDS, BACKGROUND_SOUNDS, CHOICES, DEFAULT_PREFERENCES, ICONS, NO_SOUND
 
-from PyQt6.QtCore import Qt, QPointF, QSize, pyqtSignal
+from PyQt6.QtCore import Qt, QMargins, QPointF, QSize, pyqtSignal
 from PyQt6.QtGui import QIcon, QMouseEvent
 from PyQt6.QtWidgets import (
     QWidget, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
@@ -19,10 +20,12 @@ class FramelessDialog(QDialog):
     """Rounded, frameless dialog with a close-only title bar.
     Subclasses add their content to self.main_layout."""
 
-    def __init__(self, parent: QWidget, prefs: Preferences, width: int | None = None, height: int | None = None):
+    def __init__(self, parent: QWidget, prefs: Preferences, width: int | None = None, height: int | None = None,
+                 with_shadow: bool = False):
         super().__init__(parent)
         self.prefs = prefs
         self.custom_title_bar = DialogTitleBar()
+        self.shadow = WindowShadow(self) if with_shadow else None
 
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
@@ -33,7 +36,7 @@ class FramelessDialog(QDialog):
             self.setFixedSize(width, height)
 
         self.main_layout = QVBoxLayout(self)
-        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.setContentsMargins(self.shadow.margins() if self.shadow else QMargins())
         self.main_layout.setSpacing(0)
         self.main_layout.addWidget(self.custom_title_bar)
 
@@ -43,11 +46,33 @@ class FramelessDialog(QDialog):
 
     def fit_to_content(self, min_width: int = 0) -> None:
         hint = self.sizeHint()
+        if self.shadow:
+            min_width += 2 * self.shadow.room
         self.setFixedSize(max(hint.width(), min_width), hint.height())
 
 
     def paintEvent(self, event) -> None:
-        helpers.paint_rounded_background(self)
+        if self.shadow:
+            self.shadow.paint(event.rect())
+        helpers.paint_rounded_background(self, rect=self.shadow.body() if self.shadow else None)
+
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if self.shadow:
+            self.shadow.follow(event)
+
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if self.shadow:
+            self.shadow.follow(event)
+
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if self.shadow:
+            self.shadow.follow(event)
 
 #> ―――――――――――――――――――――――――――――― SOUND CHOICE DIALOGS ――――――――――――――――――――――――――――――
 

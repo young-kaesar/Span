@@ -272,6 +272,8 @@ QComboBox {
     padding: 5px 10px;
     color: #f0f6ff;
     min-width: 88px;
+    /* A plain list, without the menu panel Qt would draw behind it */
+    combobox-popup: 0;
 }
 
 QComboBox:hover {
