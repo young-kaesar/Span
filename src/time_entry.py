@@ -6,8 +6,8 @@ Backspace slides them back out. A digit that would make the total reach 24h is r
 Minutes/seconds above 59 are allowed while typing (9,0,0 has to pass through 00:00:90 to reach
 00:09:00) and are normalized into a real time when the timer starts.
 """
-import helpers
 from style import PLACEHOLDER_COLOR, ERROR_COLOR
+from underline import Underline
 
 from PyQt6.QtCore import QObject, QEvent, QRectF, QTimer, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPalette
@@ -224,16 +224,13 @@ class TimeEdit(QWidget):
 
     def __init__(self, text: str, width: int, slot_side_gap: int):
         super().__init__()
-        self.setObjectName("time-edit")
-        #* A plain QWidget ignores the stylesheet's border (the underline) without this
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setFixedWidth(width)
 
         self.slots = [DigitSlot(self, side_gap=slot_side_gap) for _ in range(SLOT_COUNT)]
         self.colons = [QLabel(":", self) for _ in range(SLOT_COUNT - 1)]
 
         layout = QHBoxLayout(self)
-        #* 1px more at the bottom for the underline drawn there
+        #* 1px more at the bottom for the underline
         layout.setContentsMargins(0, 5, 0, 6)
         layout.setSpacing(0)
         layout.addStretch()
@@ -253,6 +250,7 @@ class TimeEdit(QWidget):
         for slot in self.slots[:-1]:
             slot.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
 
+        self.underline = Underline(self, parts=self.slots)
         self.entry = TimeEntry(self.slots)
         self.entry.submitted.connect(self.committed)
         self.setText(text)
@@ -260,11 +258,8 @@ class TimeEdit(QWidget):
 
 
     def eventFilter(self, slot: QObject, event: QEvent) -> bool:
-        if event.type() == QEvent.Type.FocusIn:
-            self.set_state("focused", True)
         #* By the time a slot hears it lost focus, the app already knows who has it now
-        elif event.type() == QEvent.Type.FocusOut and QApplication.focusWidget() not in self.slots:
-            self.set_state("focused", False)
+        if event.type() == QEvent.Type.FocusOut and QApplication.focusWidget() not in self.slots:
             self.committed.emit()
         return False
 
@@ -294,11 +289,3 @@ class TimeEdit(QWidget):
             #* The gray "00" means "not set" while editable. Read-only (presets off) the whole field is
             #* dimmed already; a gray "00" on top would come out darker than the digits next to it
             slot.set_empty_color(slot.palette().color(QPalette.ColorRole.Text) if read_only else QColor(PLACEHOLDER_COLOR))
-        self.set_state("readOnly", read_only)
-
-
-    #* Dynamic properties the stylesheet reads; a re-polish makes it notice the change
-    def set_state(self, name: str, value: bool) -> None:
-        for widget in (self, *self.slots, *self.colons):
-            widget.setProperty(name, value)
-            helpers.refresh_style(widget)

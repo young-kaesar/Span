@@ -2,9 +2,14 @@ import helpers
 from preferences import Preferences
 from dialogs import FramelessDialog, ChooseAlarmSoundDialog, ChooseBackgroundSoundDialog, ResetToDefaultConfirmationDialog
 from switch import Switch
-from time_entry import TimeEdit, to_time_text
+from minutes_box import MinutesBox
+from underline import Underline
+from time_entry import ENTER_KEYS, TimeEdit, to_time_text
 from style import SWITCH_COLORS
-from config import WARNING_OPTIONS, ALARM_SOUNDS, BACKGROUND_SOUNDS, NO_SOUND, PRESET_SLOTS, preset_time_key, preset_label_key
+from config import (
+    WARNING_OPTIONS, CUSTOM_WARNING, CUSTOM_WARNING_MIN, CUSTOM_WARNING_MAX, ALARM_SOUNDS, BACKGROUND_SOUNDS,
+    NO_SOUND, PRESET_SLOTS, preset_time_key, preset_label_key
+    )
 
 from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtWidgets import QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QComboBox, QStyledItemDelegate
@@ -15,6 +20,7 @@ PREFERENCES_MIN_WIDTH = 520
 #* Narrow enough for the indented preset row to end flush with the switches
 PREF_FIELD_WIDTH = 144
 PRESET_SLOT_SIDE_GAP = 1
+CUSTOM_WARNING_BOX_WIDTH = 64
 SUB_OPTION_INDENT = 20
 ICON_SPACING = 2
 
@@ -42,6 +48,18 @@ class PreferencesDialog(FramelessDialog):
         self.preset_fields_dim = helpers.make_dim_effect(self.preset_fields_row)
 
         self.warning_bfr_end = self.make_combo_box(key="warning_bfr_end", options=WARNING_OPTIONS)
+        self.custom_warning_box = MinutesBox(CUSTOM_WARNING_MIN, CUSTOM_WARNING_MAX, width=CUSTOM_WARNING_BOX_WIDTH)
+        self.custom_warning_box.valueChanged.connect(lambda value: self.prefs.set(key="custom_warning_min", value=value))
+        self.custom_warning_unit = QLabel("min")
+        self.custom_warning_unit.setObjectName("pref-label")
+        #* The row is dimmed unless "Custom" is picked, with these two hidden. They still take up
+        #* their space, so the rows below don't move
+        for widget in (self.custom_warning_box, self.custom_warning_unit):
+            policy = widget.sizePolicy()
+            policy.setRetainSizeWhenHidden(True)
+            widget.setSizePolicy(policy)
+        self.custom_warning_row = QWidget()
+        self.custom_warning_dim = helpers.make_dim_effect(self.custom_warning_row)
 
         self.change_alarm_btn = self.make_action_button()
         self.background_noise_btn = self.make_action_button()
@@ -66,6 +84,7 @@ class PreferencesDialog(FramelessDialog):
         self.alarm_sound_dialog.finished.connect(lambda _result: self.alarm_dialog_toggled.emit(False))
 
         self.prefs.reset_signal.connect(self.refresh_controls)
+        self.finished.connect(lambda _result: self.leave_field())
 
         self.initUI()
 
@@ -84,6 +103,16 @@ class PreferencesDialog(FramelessDialog):
             self.make_info_icon("Sends a notification with a sound this long before the timer ends"),
             self.warning_bfr_end,
         ))
+        #* Indented under the combo box whose "Custom" item it belongs to
+        custom_warning_layout = self.row(
+            "Custom time",
+            self.make_info_icon(f"In minutes, from {CUSTOM_WARNING_MIN} up to {CUSTOM_WARNING_MAX} (23h59min)"),
+            self.custom_warning_box, self.custom_warning_unit,
+            indent=SUB_OPTION_INDENT,
+        )
+        custom_warning_layout.setContentsMargins(0, 0, 0, 0)
+        self.custom_warning_row.setLayout(custom_warning_layout)
+        body_layout.addWidget(self.custom_warning_row)
         body_layout.addLayout(self.row("Alarm sound", None, self.change_alarm_btn))
         body_layout.addLayout(self.row("Background sound", None, self.background_noise_btn))
         #* Indented under Background sound, the option it belongs to
@@ -106,8 +135,32 @@ class PreferencesDialog(FramelessDialog):
         body_layout.addLayout(reset_row)
 
         self.main_layout.addLayout(body_layout)
+        self.refresh_custom_warning_controls()
         self.refresh_background_noise_controls()
         self.fit_to_content(min_width=PREFERENCES_MIN_WIDTH)
+
+    #> ――――――――――――――― LEAVING A FIELD ―――――――――――――――
+
+    #* Which also saves it. Qt would keep the focus until something else takes it, and
+    #* give it back when the dialog opens again
+    def leave_field(self) -> None:
+        if self.focusWidget():
+            self.focusWidget().clearFocus()
+
+
+    #* Enter in a text field reaches the dialog, which would click its first button.
+    #* A focused button handles its own Enter, so that one never gets here
+    def keyPressEvent(self, event) -> None:
+        if event.key() in ENTER_KEYS:
+            self.leave_field()
+        else:
+            super().keyPressEvent(event)
+
+
+    #* Only clicks on an empty spot get here
+    def mousePressEvent(self, event) -> None:
+        self.leave_field()
+        super().mousePressEvent(event)
 
     #> ――――――――――――――― LAYOUT AND WIDGET FACTORIES ―――――――――――――――
 
@@ -196,6 +249,7 @@ class PreferencesDialog(FramelessDialog):
         field.setObjectName("pref-field")
         field.setFixedWidth(PREF_FIELD_WIDTH)
         field.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        Underline(field) #* The field keeps it, as its parent
         return field
 
     #> ――――――――――――――― PRESET TIMES ―――――――――――――――
@@ -204,6 +258,8 @@ class PreferencesDialog(FramelessDialog):
     def make_preset_time_field(self, n: int) -> TimeEdit:
         field = TimeEdit(self.prefs.get(key=preset_time_key(n)), width=PREF_FIELD_WIDTH, slot_side_gap=PRESET_SLOT_SIDE_GAP)
         field.committed.connect(lambda: self.save_preset_time(n))
+        #* Its Enter never reaches the dialog
+        field.entry.submitted.connect(self.leave_field)
         return field
 
 
@@ -236,8 +292,6 @@ class PreferencesDialog(FramelessDialog):
     def set_presets_editable(self, editable: bool) -> None:
         for field in (*self.preset_time_fields.values(), *self.preset_time_labels.values()):
             field.setReadOnly(not editable)
-            #* [readOnly=...] QSS rules (the focus underline) only re-evaluate after a re-polish
-            helpers.refresh_style(field)
         self.preset_fields_dim.setEnabled(not editable)
 
     #> ――――――――――――――― REFRESHING FROM SAVED PREFERENCES ―――――――――――――――
@@ -258,6 +312,7 @@ class PreferencesDialog(FramelessDialog):
             self.preset_time_fields[n].setText(self.prefs.get(key=preset_time_key(n)))
             self.preset_time_labels[n].setText(self.prefs.get(key=preset_label_key(n)))
             self.preset_time_labels[n].setCursorPosition(0)
+        self.refresh_custom_warning_controls()
         self.refresh_change_alarm_btn()
         self.refresh_background_noise_controls()
         for dialog in (self.alarm_sound_dialog, self.background_sound_dialog):
@@ -266,6 +321,15 @@ class PreferencesDialog(FramelessDialog):
 
     def refresh_change_alarm_btn(self) -> None:
         self.change_alarm_btn.setText(helpers.sound_label(self.prefs.get(key="alarm_sound"), ALARM_SOUNDS, NO_SOUND))
+
+
+    #* The box keeps its value while something else is picked
+    def refresh_custom_warning_controls(self) -> None:
+        is_custom = self.prefs.get(key="warning_bfr_end") == CUSTOM_WARNING
+        self.custom_warning_box.setValue(self.prefs.get(key="custom_warning_min"))
+        self.custom_warning_box.setVisible(is_custom)
+        self.custom_warning_unit.setVisible(is_custom)
+        self.custom_warning_dim.setEnabled(not is_custom)
 
 
     def refresh_background_noise_controls(self) -> None:

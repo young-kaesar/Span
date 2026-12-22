@@ -6,7 +6,7 @@ from background_audio import BackgroundPlayer
 from hover_glow import HoverGlow
 from preset_button import PresetButton
 from time_entry import DigitSlot, TimeEntry, to_digits, total_seconds, MAX_SECONDS
-from config import APP_ID, ICONS, PRESET_SLOTS, preset_time_key, preset_label_key
+from config import APP_ID, CUSTOM_WARNING, ICONS, PRESET_SLOTS, preset_time_key, preset_label_key
 
 from PyQt6.QtGui import QIcon, QShortcut, QKeySequence
 from PyQt6.QtCore import QTime, QTimer, pyqtSignal, Qt, QSize, QPropertyAnimation, QEasingCurve
@@ -63,7 +63,7 @@ class TimerPage(QWidget):
         self.timer.setInterval(TICK_MS)
         self.resume_ms = TICK_MS
 
-        self.warning_bfr_end = self.prefs.get(key="warning_bfr_end")
+        self.update_warning_bfr_end()
         self.notif_sound = NotificationSound()
         self.alarm_sound = AlarmPlayer(sound_key=self.prefs.get("alarm_sound"), prefs=prefs)
         self.background_noise = BackgroundPlayer(sound_key=self.prefs.get("background_noise"), prefs=prefs)
@@ -346,13 +346,16 @@ class TimerPage(QWidget):
 
     #> ――――――――――――――― WARNING BEFORE END ―――――――――――――――
 
+    #* In minutes, 0 is off
     def update_warning_bfr_end(self) -> None:
         self.warning_bfr_end = self.prefs.get(key="warning_bfr_end")
+        if self.warning_bfr_end == CUSTOM_WARNING:
+            self.warning_bfr_end = self.prefs.get(key="custom_warning_min")
 
 
     def play_warning_notif(self) -> None:
         title = "Timer ending soon"
-        text = f"{self.warning_bfr_end} minutes left"
+        text = f"{self.warning_bfr_end} minute{'' if self.warning_bfr_end == 1 else 's'} left"
         timeout_ms = 4500
 
         self.background_noise.duck("warning")

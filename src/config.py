@@ -39,6 +39,7 @@ DEFAULT_PREFERENCES = {
     "preset_label_03": "Deep",
 
     "warning_bfr_end": 0,
+    "custom_warning_min": 1,
 
     "alarm_sound": "alarm1",
     "alarm_volume": 50,
@@ -64,12 +65,19 @@ def preset_label_key(n: int) -> str:
 #* This is used on the Preferences module for checking bad input
 PATTERNS = {preset_time_key(n): PRESET_TIME_PATTERN for n in PRESET_SLOTS}
 
+#* Not a real amount of minutes: the ones to use are saved in "custom_warning_min"
+CUSTOM_WARNING = -1
+CUSTOM_WARNING_MIN = 1
+#* The longest timer is 23:59:59
+CUSTOM_WARNING_MAX = 24 * 60 - 1
+
 #* Used to create the warning bfr alarm combo box and transfer its value to the users's .ini file
 WARNING_OPTIONS = {
     "Off": 0,
     "5 min": 5,
     "10 min": 10,
     "20 min": 20,
+    "Custom": CUSTOM_WARNING,
 }
 
 #* The dialogs list them by name, not in this order
@@ -96,6 +104,7 @@ BACKGROUND_SOUNDS = {
 
 CHOICES = {
     "warning_bfr_end": list(WARNING_OPTIONS.values()),
+    "custom_warning_min": range(CUSTOM_WARNING_MIN, CUSTOM_WARNING_MAX + 1),
     "alarm_sound": [NO_SOUND, *ALARM_SOUNDS],
     "background_noise": [NO_SOUND, *(key for key in BACKGROUND_SOUNDS)],
 }

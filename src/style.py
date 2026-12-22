@@ -13,6 +13,9 @@ SWITCH_COLORS = {
     "circle_color": "#f0f6ff",
     "active_color": "#4a89d9",
 }
+#* Under the text fields in the preferences, at rest and while typing
+UNDERLINE_COLOR = "#1d1d2a"
+UNDERLINE_ACTIVE_COLOR = "#4a89d9"
 RADIO_COLORS = {
     "ring_color": "#62627e",
     "active_color": "#4a89d9",
@@ -169,35 +172,69 @@ QLabel#tooltip-icon {
     padding: 0px;
 }
 
+/* The fields' transparent bottom border is the room for their Underline */
+
 QLineEdit#pref-field {
     background-color: transparent;
     border: none;
-    border-bottom: 1px solid #1d1d2a;
+    border-bottom: 1px solid transparent;
     padding: 5px 8px;
     color: #f0f6ff;
     selection-background-color: #4a89d9;
 }
 
-/* Read-only fields are dimmed as a group (DIM_OPACITY) and never light up */
-QLineEdit#pref-field[readOnly="false"]:focus {
-    border-color: #4a89d9;
-}
+/* Custom notify time: looks like the fields above, plus its two arrows */
 
-/* Preset times: 3 slots and 2 colons sharing one underline, drawn by their container */
-
-QWidget#time-edit {
+QSpinBox#minutes-box {
     background-color: transparent;
     border: none;
-    border-bottom: 1px solid #1d1d2a;
+    border-bottom: 1px solid transparent;
+    padding: 5px 4px 5px 0;
+    color: #f0f6ff;
+    selection-background-color: #4a89d9;
 }
 
-QWidget#time-edit[focused="true"] {
-    border-bottom-color: #4a89d9;
+QSpinBox#minutes-box QLineEdit {
+    background-color: transparent;
+    border: none;
 }
 
-QWidget#time-edit[readOnly="true"] {
-    border-bottom-color: #1d1d2a;
+QSpinBox#minutes-box::up-button, QSpinBox#minutes-box::down-button {
+    subcontrol-origin: border;
+    width: 18px;
+    height: 13px;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
 }
+
+QSpinBox#minutes-box::up-button {
+    subcontrol-position: top right;
+}
+
+QSpinBox#minutes-box::down-button {
+    subcontrol-position: bottom right;
+    bottom: 2px;
+}
+
+QSpinBox#minutes-box::up-button:hover, QSpinBox#minutes-box::down-button:hover {
+    background-color: #26263C;
+}
+
+QSpinBox#minutes-box::up-arrow, QSpinBox#minutes-box::down-arrow {
+    width: 14px;
+    height: 14px;
+}
+
+QSpinBox#minutes-box::up-arrow {
+    image: url(static/images/icons/up-arrow.svg);
+}
+
+QSpinBox#minutes-box::down-arrow {
+    image: url(static/images/icons/down-arrow.svg);
+}
+
+/* Preset times: 3 slots and 2 colons sharing one Underline */
 
 QLineEdit#time-edit-slot {
     background-color: transparent;

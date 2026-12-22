@@ -180,7 +180,8 @@ class Base(QWidget):
             #* Every time a preset label or time is saved, its button on the timer page updates instantly
             self.timer_page.refresh_preset_buttons()
 
-        elif key == "warning_bfr_end":
+        elif key in ("warning_bfr_end", "custom_warning_min"):
+            self.preferences_dialog.refresh_custom_warning_controls()
             self.timer_page.update_warning_bfr_end()
 
         elif key == "alarm_sound":

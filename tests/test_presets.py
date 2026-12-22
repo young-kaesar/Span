@@ -105,7 +105,7 @@ def test_enter_saves_a_preset_time(qtbot, base):
     type_keys(qtbot, "9")
     qtbot.keyClick(field.slots[2], Qt.Key.Key_Return)
     assert base.prefs.get("preset_time_01") == "03:00:09"
-    assert field.slots[2].hasFocus()
+    assert not field.slots[2].hasFocus()
 
 
 def test_a_digit_reaching_24h_is_refused(qtbot, base):
