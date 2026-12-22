@@ -11,7 +11,7 @@ from config import (
     )
 
 from PyQt6.QtCore import Qt, QMargins, QPoint, QPointF, QRect, QSize, QUrl, pyqtSignal
-from PyQt6.QtGui import QColor, QDesktopServices, QFont, QIcon, QMouseEvent, QPainter
+from PyQt6.QtGui import QColor, QDesktopServices, QIcon, QMouseEvent, QPainter
 from PyQt6.QtWidgets import (
     QWidget, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QButtonGroup, QSlider, QStyle, QStyleOptionSlider
@@ -317,10 +317,7 @@ class AboutDialog(FramelessDialog):
 
         self.name_lbl = QLabel("Span", self)
         self.name_lbl.setObjectName("about-name")
-        #* The stylesheet's font-weight has no effect on Inter, a variable font
-        font = self.name_lbl.font()
-        font.setVariableAxis(QFont.Tag("wght"), 300)
-        self.name_lbl.setFont(font)
+        helpers.set_font_weight(self.name_lbl, 300)
         self.description_lbl = QLabel("Time. Attention. Immersion", self)
         self.description_lbl.setObjectName("about-description")
         #* Lines the text up with the GitHub icon, which is a bit inside its button

@@ -1,6 +1,6 @@
 from PyQt6.QtCore import QRect, Qt
 from PyQt6.QtWidgets import QApplication, QGraphicsOpacityEffect
-from PyQt6.QtGui import QColor, QFontDatabase, QPainter, QPixmap
+from PyQt6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPixmap
 from config import ICONS, FONT_PATH
 from style import STYLESHEET, WINDOW_BG_COLOR, WINDOW_RADIUS, DIM_OPACITY
 from tooltip import ToolTips
@@ -18,6 +18,13 @@ def apply_app_look(app: QApplication) -> None:
     app.setStyleSheet(STYLESHEET)
     #* Parented to the app, which keeps it alive
     app.installEventFilter(ToolTips(app))
+
+
+#* The stylesheet's font-weight has no effect on Inter, a variable font. Sizes still come from there
+def set_font_weight(widget, weight: int) -> None:
+    font = widget.font()
+    font.setVariableAxis(QFont.Tag("wght"), weight)
+    widget.setFont(font)
 
 
 def refresh_style(widget) -> None:

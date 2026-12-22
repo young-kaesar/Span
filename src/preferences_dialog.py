@@ -17,10 +17,14 @@ from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtWidgets import QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QComboBox, QStyledItemDelegate
 
 
-#* Same width the preferences had as a page, so rows keep their breathing room
-PREFERENCES_MIN_WIDTH = 520
+PREFERENCES_MIN_WIDTH = 576
+SIDE_MARGIN = 28
+#* Rows sit closer to each other than to the next category
+ROW_SPACING = 13
+CATEGORY_SPACING = 28
+TITLE_WEIGHT = 700
 #* Narrow enough for the indented preset row to end flush with the switches
-PREF_FIELD_WIDTH = 144
+PREF_FIELD_WIDTH = 160
 PRESET_SLOT_SIDE_GAP = 1
 CUSTOM_WARNING_BOX_WIDTH = 64
 SUB_OPTION_INDENT = 20
@@ -96,11 +100,16 @@ class PreferencesDialog(FramelessDialog):
 
     def initUI(self) -> None:
         body_layout = QVBoxLayout()
-        body_layout.setContentsMargins(24, 16, 24, 24)
-        body_layout.setSpacing(16)
+        body_layout.setContentsMargins(SIDE_MARGIN, 4, SIDE_MARGIN, SIDE_MARGIN)
+        body_layout.setSpacing(ROW_SPACING)
+
+        body_layout.addWidget(self.make_title("Window"))
         body_layout.addLayout(self.row("Minimize to tray when closed", None, self.close_to_tray_switch))
         body_layout.addLayout(self.row("Automatically minimize when the timer starts or resumes", None, self.minimize_on_start_switch))
         body_layout.addLayout(self.row("Show maximize window button", None, self.show_maximize_btn_switch))
+
+        self.add_category_gap(body_layout)
+        body_layout.addWidget(self.make_title("Timer"))
         body_layout.addLayout(self.row("Show preset times", None, self.show_presets_switch))
         body_layout.addWidget(self.preset_fields_row)
         body_layout.addLayout(self.row(
@@ -118,6 +127,9 @@ class PreferencesDialog(FramelessDialog):
         custom_warning_layout.setContentsMargins(0, 0, 0, 0)
         self.custom_warning_row.setLayout(custom_warning_layout)
         body_layout.addWidget(self.custom_warning_row)
+
+        self.add_category_gap(body_layout)
+        body_layout.addWidget(self.make_title("Sound"))
         body_layout.addLayout(self.row("Alarm sound", None, self.change_alarm_btn))
         body_layout.addLayout(self.row("Background sound", None, self.background_noise_btn))
         #* Indented under Background sound, the option it belongs to
@@ -130,9 +142,9 @@ class PreferencesDialog(FramelessDialog):
         play_only_layout.setContentsMargins(0, 0, 0, 0)
         self.play_only_row.setLayout(play_only_layout)
         body_layout.addWidget(self.play_only_row)
-        body_layout.addSpacing(16)
-        body_layout.addStretch()
 
+        self.add_category_gap(body_layout)
+        body_layout.addWidget(self.make_title("General"))
         #* One per line, starting where the rows above do
         for button in (self.reset_prefs_btn, self.about_btn):
             body_layout.addWidget(button, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -166,6 +178,20 @@ class PreferencesDialog(FramelessDialog):
         super().mousePressEvent(event)
 
     #> ――――――――――――――― LAYOUT AND WIDGET FACTORIES ―――――――――――――――
+
+    @staticmethod
+    def make_title(text: str) -> QLabel:
+        title = QLabel(text)
+        title.setObjectName("pref-title")
+        helpers.set_font_weight(title, TITLE_WEIGHT)
+        return title
+
+
+    #* On top of the spacing the layout already puts between two rows
+    @staticmethod
+    def add_category_gap(layout: QVBoxLayout) -> None:
+        layout.addSpacing(CATEGORY_SPACING - ROW_SPACING)
+
 
     @staticmethod
     def row(text: str | None, icon: QLabel | None, *widgets: QWidget, indent: int = 0) -> QHBoxLayout:

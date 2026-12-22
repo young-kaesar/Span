@@ -162,6 +162,10 @@ QPushButton#btn-preset:pressed {
 
 /* ---------- PREFERENCES PAGE ---------- */
 
+QLabel#pref-title {
+    font-size: 15px;
+}
+
 QLabel#pref-label {
     color: #f0f6ff;
     margin-right: 0px;
