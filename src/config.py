@@ -88,9 +88,9 @@ PREVIEW_LOOP = 3
 NO_SOUND = "None"
 
 BACKGROUND_SOUNDS = {
-    "background1": BACKGROUND_DIR / "brown-noise.wav",
-    "background2": BACKGROUND_DIR / "howling-wind.wav",
-    "background3": BACKGROUND_DIR / "rain.wav",
+    "background1": BACKGROUND_DIR / "brown-noise.ogg",
+    "background2": BACKGROUND_DIR / "deep-space.ogg",
+    "background3": BACKGROUND_DIR / "rain.ogg",
 }
 
 

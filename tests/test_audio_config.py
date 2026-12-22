@@ -1,5 +1,5 @@
 import pytest
-from config import ALARM_SOUNDS
+from config import ALARM_SOUNDS, BACKGROUND_SOUNDS
 from PyQt6.QtCore import QUrl
 
 
@@ -7,6 +7,10 @@ from PyQt6.QtCore import QUrl
 def test_default_alarm_files_exists(label, path):
     assert path.exists()
     assert path.is_file()
+
+
+def test_background_files_exist():
+    assert [path.name for path in BACKGROUND_SOUNDS.values() if not path.is_file()] == []
 
 
 @pytest.mark.parametrize("label, path", ALARM_SOUNDS.items(), ids=list(ALARM_SOUNDS))

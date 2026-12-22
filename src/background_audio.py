@@ -1,8 +1,8 @@
 from enum import Enum, auto
 
-from PyQt6.QtCore import QObject, QUrl, QTimer, QPropertyAnimation
-from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
+from PyQt6.QtCore import QObject, QTimer, QPropertyAnimation
 from config import BACKGROUND_SOUNDS
+from loop_player import LoopPlayer
 
 #* For anything that turns the sound on, off, down or back up
 QUICK_FADE_MS = 500
@@ -28,11 +28,7 @@ class BackgroundPlayer(QObject):
     def __init__(self, sound_key: str, prefs):
         super().__init__()
         self.prefs = prefs
-        self.player = QMediaPlayer(self)
-        self.output = QAudioOutput(self)
-
-        self.player.setAudioOutput(self.output)
-        self.player.setLoops(QMediaPlayer.Loops.Infinite)
+        self.player = LoopPlayer(self)
 
         self.mode = Mode.STOPPED
         self.path = None
@@ -41,7 +37,7 @@ class BackgroundPlayer(QObject):
         self.duck_reasons: set[str] = set()
 
         self.turning_off = False
-        self.fade = QPropertyAnimation(self.output, b"volume", self)
+        self.fade = QPropertyAnimation(self.player, b"volume", self)
         self.fade.finished.connect(self.on_fade_finished)
 
         self.preview_fade_out_timer = QTimer(self)
@@ -102,10 +98,8 @@ class BackgroundPlayer(QObject):
         self.turning_off = False
         self.fade.stop()
         if self.path != self.loaded_path:
-            self.player.stop()
             self.loaded_path = self.path
-            if self.path is not None:
-                self.player.setSource(QUrl.fromLocalFile(str(self.path)))
+            self.player.set_source(self.path)
 
         if self.mode is Mode.STOPPED:
             self.player.stop()
@@ -120,19 +114,15 @@ class BackgroundPlayer(QObject):
             self.preview_stop_timer.start(PREVIEW_STOP_AT_MS)
 
 
-    def is_playing(self) -> bool:
-        return self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState
-
-
     def is_audible(self) -> bool:
-        return self.is_playing() and self.output.volume() > 0
+        return self.player.playing and self.player.volume > 0
 
     #> ――――――――――――――― VOLUME ―――――――――――――――
 
     #* From wherever the volume is, so turning it back on mid fade-out simply rises again
     def fade_in(self, duration_ms: int) -> None:
-        if not self.is_playing():
-            self.output.setVolume(0.0)
+        if not self.player.playing:
+            self.player.volume = 0.0
             self.player.play()
         self.fade_to(self.level(), duration_ms)
 
@@ -140,7 +130,7 @@ class BackgroundPlayer(QObject):
     def fade_to(self, volume: float, duration_ms: int = QUICK_FADE_MS) -> None:
         self.fade.stop()
         self.fade.setDuration(duration_ms)
-        self.fade.setStartValue(self.output.volume())
+        self.fade.setStartValue(self.player.volume)
         self.fade.setEndValue(volume)
         self.fade.start()
 
@@ -168,7 +158,7 @@ class BackgroundPlayer(QObject):
     def on_pref_changed(self, key: str, _value) -> None:
         if key == "user_volume" and self.is_on():
             self.fade.stop()
-            self.output.setVolume(self.level())
+            self.player.volume = self.level()
 
 
     def duck(self, reason: str) -> None:

@@ -1,4 +1,5 @@
 import pytest
+from PyQt6.QtCore import QPoint, Qt
 
 from tests.conftest import press_preferences_btn, press_preferences_close_btn, turn_preset_switch_on
 
@@ -90,6 +91,26 @@ def test_unmuting_after_dragging_to_zero_restores_the_volume_from_before_the_dra
 
     dialog.volume_btn.click()
     assert dialog.volume_slider.value() == 40
+
+
+def test_volume_slider_jumps_to_the_click_and_drags_from_there(qtbot, base):
+    dialog = base.preferences_dialog.background_sound_dialog
+    dialog.show()
+    slider = dialog.volume_slider
+    left = Qt.MouseButton.LeftButton
+    slider.setValue(80)
+
+    #* At the top edge: above the line and the handle
+    qtbot.mousePress(slider, left, pos=QPoint(slider.width() // 4, 0))
+    assert base.prefs.get(key="user_volume") == pytest.approx(24, abs=2)
+    qtbot.mouseMove(slider, QPoint(slider.width() // 2, 0))
+    assert slider.value() == pytest.approx(50, abs=1)
+    qtbot.mouseRelease(slider, left, pos=QPoint(slider.width() // 2, 0))
+
+    qtbot.mouseClick(slider, left, pos=QPoint(0, slider.height() // 2))
+    assert slider.value() == 0
+    dialog.volume_btn.click()
+    assert slider.value() == pytest.approx(50, abs=1)
 
 
 def test_alarm_volume_starts_normal_and_follows_its_own_slider(base):

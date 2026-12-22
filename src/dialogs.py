@@ -5,11 +5,11 @@ from background_audio import BackgroundPlayer
 from title_bars import DialogTitleBar
 from config import ALARM_SOUNDS, BACKGROUND_SOUNDS, CHOICES, DEFAULT_PREFERENCES, ICONS, NO_SOUND
 
-from PyQt6.QtCore import Qt, QSize, pyqtSignal
-from PyQt6.QtGui import QIcon
+from PyQt6.QtCore import Qt, QPointF, QSize, pyqtSignal
+from PyQt6.QtGui import QIcon, QMouseEvent
 from PyQt6.QtWidgets import (
     QWidget, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QRadioButton, QButtonGroup, QSlider
+    QRadioButton, QButtonGroup, QSlider, QStyle, QStyleOptionSlider
     )
 
 
@@ -60,6 +60,37 @@ def volume_icon_key(volume: int) -> str:
     return next(key for top, key in VOLUME_LEVELS if volume <= top)
 
 
+class JumpSlider(QSlider):
+    """Horizontal slider that jumps to where it's clicked, and can be dragged from there.
+    Qt's own only moves one step towards the click"""
+
+    def handle_rect(self):
+        option = QStyleOptionSlider()
+        self.initStyleOption(option)
+        return self.style().subControlRect(QStyle.ComplexControl.CC_Slider, option,
+                                           QStyle.SubControl.SC_SliderHandle, self)
+
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() != Qt.MouseButton.LeftButton:
+            super().mousePressEvent(event)
+            return
+
+        handle = self.handle_rect()
+        x = event.position().x()
+        if not handle.left() <= x <= handle.right():
+            #* Pressed before moving, so sliderPressed still finds the volume from before the click
+            self.setSliderDown(True)
+            self.setSliderPosition(QStyle.sliderValueFromPosition(
+                self.minimum(), self.maximum(), round(x - handle.width() / 2), self.width() - handle.width()))
+            handle = self.handle_rect()
+
+        #* The click now lands on the handle, also when it was a bit above or below: Qt drags it from here
+        on_handle = QPointF(min(max(x, handle.left()), handle.right()), handle.center().y())
+        super().mousePressEvent(QMouseEvent(event.type(), on_handle, event.globalPosition(), event.button(),
+                                            event.buttons(), event.modifiers()))
+
+
 class SoundChoiceDialog(FramelessDialog):
     """One radio button per sound, with a volume slider below. Picking a sound saves it under pref_key
     and plays a preview; the volume is saved under volume_key, which the player follows by itself"""
@@ -102,7 +133,7 @@ class SoundChoiceDialog(FramelessDialog):
         self.volume_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.volume_btn.setAutoDefault(False)
 
-        self.volume_slider = QSlider(Qt.Orientation.Horizontal, self)
+        self.volume_slider = JumpSlider(Qt.Orientation.Horizontal, self)
         self.volume_slider.setCursor(Qt.CursorShape.PointingHandCursor)
         self.volume_slider.setRange(0, 100)
         self.volume_slider.setValue(self.prefs.get(key=self.volume_key))

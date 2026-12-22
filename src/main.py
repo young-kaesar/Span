@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QStackedWidget, 
 
 
 
-#TODO ADD THE ACTUAL BACKGROUND SOUNDS BESIDE BROWN NOISE AND FIX BAD LOOPS ON ALARMS
+#TODO FIX BAD LOOPS ON ALARMS
 #TODO PLACE COPYRIGHT MENTION AND MAKE AN ABOUT DIALOG FROM AN ICON BTN
 
 
@@ -207,7 +207,7 @@ class Base(QWidget):
             self.hide_to_tray()
             return
         #* Straight on the player: the app is quitting, there's no time left for a fade
-        self.timer_page.background_noise.player.stop()
+        self.timer_page.background_noise.player.close_output()
         super().closeEvent(event)
 
     #> ――――――――――――――― SYSTEM TRAY ―――――――――――――――
