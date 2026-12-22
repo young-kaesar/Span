@@ -4,7 +4,7 @@ from PyQt6.QtGui import QColor, QPalette
 
 from style import PLACEHOLDER_COLOR
 from time_entry import shift_in, shift_out, to_digits, to_texts, total_seconds
-from tests.conftest import get_timer_fields, set_timer_fields, press_start_btn, turn_preset_switch_on
+from tests.conftest import activate, get_timer_fields, set_timer_fields, press_start_btn, turn_preset_switch_on
 
 SECONDS, MINUTES, HOURS = 2, 1, 0
 
@@ -63,9 +63,7 @@ def type_keys(qtbot, field, text: str) -> None:
 
 
 def focus(qtbot, base, field):
-    base.show()
-    base.activateWindow()
-    qtbot.waitUntil(base.isActiveWindow, timeout=1000)
+    activate(qtbot, base)
     field.setFocus()
     qtbot.waitUntil(field.hasFocus, timeout=1000)
 
@@ -101,9 +99,7 @@ def test_non_digit_keys_are_ignored(qtbot, base):
 
 
 def test_seconds_has_focus_by_default(qtbot, base):
-    base.show()
-    base.activateWindow()
-    qtbot.waitUntil(base.isActiveWindow, timeout=1000)
+    activate(qtbot, base)
     assert base.timer_page.seconds_field.hasFocus()
 
 

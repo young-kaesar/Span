@@ -4,7 +4,7 @@ from PyQt6.QtGui import QWheelEvent
 from PyQt6.QtWidgets import QApplication
 
 from config import CUSTOM_WARNING
-from tests.conftest import set_timer_fields, press_start_btn, tick
+from tests.conftest import activate, set_timer_fields, press_start_btn, tick
 
 
 def pick(base, label):
@@ -120,8 +120,7 @@ def test_finishing_the_number_ends_its_focus(qtbot, base, finish):
     dialog = base.preferences_dialog
     box = dialog.custom_warning_box
     pick(base, "Custom")
-    dialog.show()
-    dialog.activateWindow()
+    activate(qtbot, dialog)
     box.setFocus()
     qtbot.waitUntil(box.hasFocus)
     box.lineEdit().selectAll()
@@ -138,9 +137,7 @@ def test_finishing_the_number_ends_its_focus(qtbot, base, finish):
     assert base.prefs.get("custom_warning_min") == 25
 
     dialog.close()
-    dialog.show()
-    dialog.activateWindow()
-    qtbot.waitUntil(dialog.isActiveWindow)
+    activate(qtbot, dialog)
     assert not box.hasFocus()
     assert not box.lineEdit().hasSelectedText()
     dialog.close()
@@ -152,8 +149,7 @@ def test_erased_number_becomes_1_once_the_focus_leaves(qtbot, base, before):
     dialog = base.preferences_dialog
     box = dialog.custom_warning_box
     pick(base, "Custom")
-    dialog.show()
-    dialog.activateWindow()
+    activate(qtbot, dialog)
     box.setFocus()
     qtbot.waitUntil(box.hasFocus)
     box.lineEdit().selectAll()
@@ -170,9 +166,7 @@ def test_first_click_selects_the_number_and_the_next_places_the_cursor(qtbot, ba
     dialog = base.preferences_dialog
     box = dialog.custom_warning_box
     pick(base, "Custom")
-    dialog.show()
-    dialog.activateWindow()
-    qtbot.waitUntil(dialog.isActiveWindow)
+    activate(qtbot, dialog)
     if dialog.focusWidget():
         dialog.focusWidget().clearFocus()
 

@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import QApplication
 from config import DEFAULT_PREFERENCES, PRESET_TIME_PATTERN
 from main import Base
 from tests.conftest import (
-    press_preferences_close_btn, make_base, set_timer_fields, get_timer_fields, press_start_btn, turn_preset_switch_on
+    activate, press_preferences_close_btn, make_base, set_timer_fields, get_timer_fields, press_start_btn, turn_preset_switch_on
 )
 
 
@@ -45,8 +45,7 @@ def focus_preset_time_field(qtbot, base, n: int = 1, slot: int = 2):
     turn_preset_switch_on(base)
     dialog = base.preferences_dialog
     dialog.open()
-    dialog.activateWindow()
-    qtbot.waitUntil(dialog.isActiveWindow, timeout=1000)
+    activate(qtbot, dialog)
     field = dialog.preset_time_fields[n]
     field.slots[slot].setFocus()
     qtbot.waitUntil(field.slots[slot].hasFocus, timeout=1000)

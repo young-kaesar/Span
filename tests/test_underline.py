@@ -3,6 +3,7 @@ from PyQt6.QtCore import Qt
 
 from config import CUSTOM_WARNING
 from underline import Underline
+from tests.conftest import activate
 
 
 @pytest.fixture
@@ -10,9 +11,7 @@ def dialog(qtbot, base):
     base.prefs.set("show_presets", True)
     base.prefs.set("warning_bfr_end", CUSTOM_WARNING)
     dialog = base.preferences_dialog
-    dialog.show()
-    dialog.activateWindow()
-    qtbot.waitUntil(dialog.isActiveWindow)
+    activate(qtbot, dialog)
     yield dialog
     dialog.close()
 

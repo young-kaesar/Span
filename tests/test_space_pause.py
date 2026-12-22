@@ -1,13 +1,7 @@
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QWidget
 
-from tests.conftest import set_timer_fields, press_start_btn, press_cancel_btn
-
-
-def activate(qtbot, window):
-    window.show()
-    window.activateWindow()
-    qtbot.waitUntil(window.isActiveWindow, timeout=1000)
+from tests.conftest import activate, set_timer_fields, press_start_btn, press_cancel_btn
 
 
 def press_space(qtbot, base):

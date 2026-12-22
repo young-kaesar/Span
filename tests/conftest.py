@@ -49,6 +49,16 @@ def silent_alarm(monkeypatch):
 def with_tray(monkeypatch):
     monkeypatch.setattr(Base, "is_tray_available", staticmethod(lambda: True))
 
+#> ――――――――――――――― Window Focus Helper ―――――――――――――――
+
+#* Not isActiveWindow(): on Wayland it can already be True before the window gets the keyboard, or
+#* while the previous one still has it. Keys sent in between go nowhere
+def activate(qtbot, window):
+    window.show()
+    window.activateWindow()
+    qtbot.waitUntil(lambda: QApplication.activeWindow() is window
+                    and QApplication.focusWindow() is window.windowHandle(), timeout=1000)
+
 #> ――――――――――――――― Timer Page Helpers ―――――――――――――――
 
 def set_timer_fields(base_window, h="", m="", s=""):
