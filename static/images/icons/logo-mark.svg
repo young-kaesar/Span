@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="888" height="719" viewBox="68 152 888 719">
+<!-- The eye of logo.svg on its own, cropped, without the dark tile -->
+<defs><mask id="cut" maskUnits="userSpaceOnUse" x="-200" y="-200" width="1424" height="1424">
+<rect x="-200" y="-200" width="1424" height="1424" fill="#fff"/>
+<path d="M 417.6 512.0 L 471.0 558.2 L 602.4 441.2" stroke="#000" stroke-width="62" stroke-linecap="round" stroke-linejoin="round" fill="none"/></mask></defs>
+<g transform="translate(49 19.5)">
+<path d="M 763.5 538.1 C 807.4 432.1 841.4 300.7 866 174 C 720 196 560 222 420 268 C 300 306 180 400 60 552 C 170 682 300 806 470 810 C 642 814 792 690 858 480" stroke="#4A89D9" stroke-width="72" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="481" cy="531" r="208" fill="#4A89D9" mask="url(#cut)"/>
+<path d="M 417.6 512.0 L 471.0 558.2 L 602.4 441.2" stroke="#E5484D" stroke-width="38" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g></svg>

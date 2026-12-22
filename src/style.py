@@ -1,6 +1,7 @@
 #* Colors used from Python code (custom painting, palettes, third party widgets)
 #* that the stylesheet below can't reach
 WINDOW_BG_COLOR = "#13131c"
+RAISED_BG_COLOR = "#1d1d2a"
 WINDOW_RADIUS = 16
 PLACEHOLDER_COLOR = "#55556E"
 #* The timer digits' red, when start is pressed with no time set
@@ -343,6 +344,30 @@ QSlider::handle:horizontal {
 
 QSlider::handle:horizontal:hover {
     background-color: #FFFFFF;
+}
+
+QLabel#about-name {
+    font-size: 36px;
+}
+
+QLabel#about-description {
+    font-size: 14px;
+    color: #C9C9DB;
+}
+
+QLabel#about-version {
+    color: #8A8AA0;
+}
+
+QPushButton#btn-github {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 0px;
+}
+
+QPushButton#btn-github:hover {
+    background-color: rgba(255,255,255,0.07);
 }
 
 /* ---------- ALARM PAGE ---------- */

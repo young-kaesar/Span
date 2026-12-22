@@ -8,6 +8,10 @@ from PyQt6.QtCore import QDir
 #* name and icon, for the taskbar on Wayland and for notifications
 APP_ID = "span"
 
+#* Shown in the About dialog
+APP_VERSION = "1.0.0"
+REPO_URL = "https://github.com/young-kaesar/timer"
+
 #* One instance per user, not per computer: on Linux everyone shares the same temp folder.
 #* Windows has no getuid
 USER_ID = os.getuid() if hasattr(os, "getuid") else getpass.getuser()
@@ -115,8 +119,10 @@ ICONS = {
     "colon": ICONS_PATH / "colon.svg",
     "dots_btn": ICONS_PATH / "dots-btn.svg",
     "down_arrow": ICONS_PATH / "down-arrow.svg",
+    "github": ICONS_PATH / "github.svg",
     "info": ICONS_PATH / "info.svg",
     "logo": ICONS_PATH / "logo.svg",
+    "logo_mark": ICONS_PATH / "logo-mark.svg",
     "logo_tray": ICONS_PATH / "logo-tray.svg",
     "maximize_btn": ICONS_PATH / "maximize-btn.svg",
     "minimize_btn": ICONS_PATH / "minimize-btn.svg",

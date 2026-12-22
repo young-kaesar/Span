@@ -1,6 +1,9 @@
 import pytest
 from PyQt6.QtCore import QPoint, Qt
 
+import dialogs
+from config import APP_VERSION, REPO_URL
+
 from tests.conftest import press_preferences_btn, press_preferences_close_btn, turn_preset_switch_on
 
 
@@ -126,3 +129,16 @@ def test_alarm_volume_starts_normal_and_follows_its_own_slider(base):
 
     base.prefs.reset_all_preferences()
     assert dialog.volume_slider.value() == 50
+
+
+def test_about_dialog_shows_the_version_and_links_to_the_repo(qtbot, base, monkeypatch):
+    opened = []
+    monkeypatch.setattr(dialogs.QDesktopServices, "openUrl", lambda url: opened.append(url.toString()))
+    base.show()
+    press_preferences_btn(qtbot, base)
+    dialog = base.preferences_dialog
+    qtbot.mouseClick(dialog.about_btn, Qt.MouseButton.LeftButton)
+    assert dialog.about_dialog.isVisible()
+    assert APP_VERSION in dialog.about_dialog.version_lbl.text()
+    qtbot.mouseClick(dialog.about_dialog.github_btn, Qt.MouseButton.LeftButton)
+    assert opened == [REPO_URL]

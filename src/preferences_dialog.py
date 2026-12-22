@@ -1,6 +1,8 @@
 import helpers
 from preferences import Preferences
-from dialogs import FramelessDialog, ChooseAlarmSoundDialog, ChooseBackgroundSoundDialog, ResetToDefaultConfirmationDialog
+from dialogs import (
+    FramelessDialog, ChooseAlarmSoundDialog, ChooseBackgroundSoundDialog, ResetToDefaultConfirmationDialog, AboutDialog
+    )
 from switch import Switch
 from minutes_box import MinutesBox
 from underline import Underline
@@ -71,14 +73,17 @@ class PreferencesDialog(FramelessDialog):
         self.play_only_dim = helpers.make_dim_effect(self.play_only_row)
 
         self.reset_prefs_btn = self.make_action_button("Restore defaults")
+        self.about_btn = self.make_action_button("About")
 
         self.alarm_sound_dialog = ChooseAlarmSoundDialog(self, prefs)
         self.background_sound_dialog = ChooseBackgroundSoundDialog(self, prefs)
         self.reset_preferences_dialog = ResetToDefaultConfirmationDialog(self, prefs)
+        self.about_dialog = AboutDialog(self, prefs)
 
         self.change_alarm_btn.clicked.connect(self.alarm_sound_dialog.exec)
         self.background_noise_btn.clicked.connect(self.background_sound_dialog.exec)
         self.reset_prefs_btn.clicked.connect(self.reset_preferences_dialog.exec)
+        self.about_btn.clicked.connect(self.about_dialog.open)
         self.background_sound_dialog.finished.connect(lambda _result: self.background_dialog_closed.emit())
         self.alarm_sound_dialog.opened.connect(lambda: self.alarm_dialog_toggled.emit(True))
         self.alarm_sound_dialog.finished.connect(lambda _result: self.alarm_dialog_toggled.emit(False))
@@ -128,11 +133,9 @@ class PreferencesDialog(FramelessDialog):
         body_layout.addSpacing(16)
         body_layout.addStretch()
 
-        reset_row = QHBoxLayout()
-        reset_row.addStretch()
-        reset_row.addWidget(self.reset_prefs_btn)
-        reset_row.addStretch()
-        body_layout.addLayout(reset_row)
+        #* One per line, starting where the rows above do
+        for button in (self.reset_prefs_btn, self.about_btn):
+            body_layout.addWidget(button, alignment=Qt.AlignmentFlag.AlignLeft)
 
         self.main_layout.addLayout(body_layout)
         self.refresh_custom_warning_controls()

@@ -16,9 +16,6 @@ from PyQt6.QtCore import QSettings, QStandardPaths, QCoreApplication, Qt, QLockF
 from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QStackedWidget, QSystemTrayIcon, QMenu, QDialog
 
 
-#TODO PLACE COPYRIGHT MENTION AND MAKE AN ABOUT DIALOG FROM AN ICON BTN
-
-
 #* First launch size, a bit roomier than the minimum. Later launches reopen at the last saved size
 DEFAULT_SIZE = QSize(440, 440)
 #* Kept outside DEFAULT_PREFERENCES: it isn't a preference, but "Reset to Default" still clears it

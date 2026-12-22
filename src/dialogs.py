@@ -5,11 +5,13 @@ from background_audio import BackgroundPlayer
 from title_bars import DialogTitleBar
 from radio_button import RadioButton
 from window_shadow import WindowShadow
-from style import RADIO_COLORS
-from config import ALARM_SOUNDS, BACKGROUND_SOUNDS, CHOICES, DEFAULT_PREFERENCES, ICONS, NO_SOUND
+from style import RADIO_COLORS, RAISED_BG_COLOR, WINDOW_RADIUS
+from config import (
+    ALARM_SOUNDS, APP_VERSION, BACKGROUND_SOUNDS, CHOICES, DEFAULT_PREFERENCES, ICONS, NO_SOUND, REPO_URL
+    )
 
-from PyQt6.QtCore import Qt, QMargins, QPointF, QSize, pyqtSignal
-from PyQt6.QtGui import QIcon, QMouseEvent
+from PyQt6.QtCore import Qt, QMargins, QPoint, QPointF, QRect, QSize, QUrl, pyqtSignal
+from PyQt6.QtGui import QColor, QDesktopServices, QFont, QIcon, QMouseEvent, QPainter
 from PyQt6.QtWidgets import (
     QWidget, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QButtonGroup, QSlider, QStyle, QStyleOptionSlider
@@ -266,7 +268,7 @@ class ResetToDefaultConfirmationDialog(FramelessDialog):
     def __init__(self, parent: QWidget, prefs: Preferences):
         super().__init__(parent, prefs, width=320, height=260)
 
-        self.lbl = QLabel("Restore all preferences and the window size to their defaults?", self)
+        self.lbl = QLabel("Restore all preferences to their defaults?", self)
         self.lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl.setWordWrap(True)
 
@@ -295,3 +297,81 @@ class ResetToDefaultConfirmationDialog(FramelessDialog):
     def reset_all(self) -> None:
         self.prefs.reset_all_preferences()
         self.close()
+
+#> ―――――――――――――――――――――――――――――― ABOUT ――――――――――――――――――――――――――――――
+
+#* The lighter strip on the left, with the logo in the middle of it
+ABOUT_PANEL_WIDTH = 144
+ABOUT_LOGO_SIZE = QSize(95, 77)
+#* The icon file has empty space around the drawing, which ends up about 18px wide
+GITHUB_ICON_SIZE = QSize(36, 36)
+GITHUB_BTN_SIZE = 26
+ABOUT_TEXT_INDENT = 3
+
+
+class AboutDialog(FramelessDialog):
+    def __init__(self, parent: QWidget, prefs: Preferences):
+        #* The shadow sets it apart from Preferences, which has the same background
+        super().__init__(parent, prefs, with_shadow=True)
+        self.logo = QIcon(str(ICONS["logo_mark"]))
+
+        self.name_lbl = QLabel("Span", self)
+        self.name_lbl.setObjectName("about-name")
+        #* The stylesheet's font-weight has no effect on Inter, a variable font
+        font = self.name_lbl.font()
+        font.setVariableAxis(QFont.Tag("wght"), 300)
+        self.name_lbl.setFont(font)
+        self.description_lbl = QLabel("Time. Attention. Immersion", self)
+        self.description_lbl.setObjectName("about-description")
+        #* Lines the text up with the GitHub icon, which is a bit inside its button
+        for label in (self.name_lbl, self.description_lbl):
+            label.setIndent(ABOUT_TEXT_INDENT)
+        self.version_lbl = QLabel(f"Version {APP_VERSION}", self)
+        self.version_lbl.setObjectName("about-version")
+
+        self.github_btn = QPushButton(self)
+        self.github_btn.setObjectName("btn-github")
+        self.github_btn.setIcon(QIcon(str(ICONS["github"])))
+        self.github_btn.setIconSize(GITHUB_ICON_SIZE)
+        self.github_btn.setFixedSize(GITHUB_BTN_SIZE, GITHUB_BTN_SIZE)
+        self.github_btn.setToolTip("View on GitHub")
+        self.github_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        #* Enter in the dialog shouldn't open the browser
+        self.github_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.github_btn.setAutoDefault(False)
+        self.github_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(REPO_URL)))
+
+        version_row = QHBoxLayout()
+        version_row.setSpacing(6)
+        version_row.addWidget(self.github_btn)
+        version_row.addWidget(self.version_lbl)
+        version_row.addStretch()
+
+        text_layout = QVBoxLayout()
+        text_layout.setContentsMargins(ABOUT_PANEL_WIDTH + 25, 0, 40, 36)
+        text_layout.setSpacing(0)
+        text_layout.addWidget(self.name_lbl)
+        text_layout.addSpacing(6)
+        text_layout.addWidget(self.description_lbl)
+        text_layout.addSpacing(18)
+        text_layout.addLayout(version_row)
+        self.main_layout.addLayout(text_layout)
+
+        self.fit_to_content()
+
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        body = self.shadow.body()
+        panel = QRect(body.topLeft(), QSize(ABOUT_PANEL_WIDTH, body.height()))
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        #* The whole dialog's shape, cut at the panel's edge: only the left corners are rounded
+        painter.setClipRect(panel)
+        painter.setBrush(QColor(RAISED_BG_COLOR))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawRoundedRect(body, WINDOW_RADIUS, WINDOW_RADIUS)
+
+        logo_rect = QRect(QPoint(), ABOUT_LOGO_SIZE)
+        logo_rect.moveCenter(panel.center())
+        self.logo.paint(painter, logo_rect)
