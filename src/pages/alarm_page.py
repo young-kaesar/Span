@@ -1,10 +1,17 @@
 from datetime import datetime
 
 from config import ICONS
+from hover_glow import HoverGlow
 
 from PyQt6.QtGui import QIcon
 from PyQt6.QtCore import QTimer, pyqtSignal, Qt, QSize
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QPushButton, QLabel
+from PyQt6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel
+
+
+#* Half of it is the buttons' border-radius in the stylesheet, which makes them circles
+ALARM_BTN_SIZE = 76
+#* The icon files have empty space around the drawing, which ends up about 30px wide
+ALARM_ICON_SIZE = 44
 
 
 class AlarmPage(QWidget):
@@ -20,8 +27,8 @@ class AlarmPage(QWidget):
         self.current_time_txt = QLabel("Current time", self)
         self.current_time_value = QLabel(self)
 
-        self.repeat_btn = self.make_alarm_button("Repeat", "restart_btn", "btn-repeat")
-        self.stop_btn = self.make_alarm_button("Stop", "stop_btn", "btn-stop")
+        self.repeat_btn = self.make_alarm_button("Repeat", "restart_btn")
+        self.stop_btn = self.make_alarm_button("Stop", "stop_btn")
 
         self.initUI()
 
@@ -42,33 +49,49 @@ class AlarmPage(QWidget):
         current_time_layout.addWidget(self.current_time_txt)
         current_time_layout.addWidget(self.current_time_value)
 
-        alarm_buttons_layout = QVBoxLayout()
-        alarm_buttons_layout.setSpacing(18)
+        alarm_buttons_layout = QHBoxLayout()
+        alarm_buttons_layout.setSpacing(48)
         alarm_buttons_layout.addStretch()
-        alarm_buttons_layout.addWidget(self.repeat_btn, 0, Qt.AlignmentFlag.AlignHCenter)
-        alarm_buttons_layout.addWidget(self.stop_btn, 0, Qt.AlignmentFlag.AlignHCenter)
+        alarm_buttons_layout.addLayout(self.with_caption(self.repeat_btn))
+        alarm_buttons_layout.addLayout(self.with_caption(self.stop_btn))
         alarm_buttons_layout.addStretch()
 
-        alarm_page_main_layout.addStretch(1)
+        alarm_page_main_layout.addStretch(4)
         alarm_page_main_layout.addLayout(current_time_layout)
         alarm_page_main_layout.addSpacing(12)
-        alarm_page_main_layout.addStretch(2)
-        alarm_page_main_layout.addLayout(alarm_buttons_layout)
         alarm_page_main_layout.addStretch(3)
+        alarm_page_main_layout.addLayout(alarm_buttons_layout)
+        alarm_page_main_layout.addStretch(4)
 
         self.alarm_page_timer.timeout.connect(self.set_current_time)
         self.repeat_btn.clicked.connect(self.repeat_btn_signal)
         self.stop_btn.clicked.connect(self.stop_btn_signal)
 
 
-    def make_alarm_button(self, text: str, icon_key: str, object_name: str) -> QPushButton:
-        button = QPushButton(text, self)
+    def make_alarm_button(self, name: str, icon_key: str) -> QPushButton:
+        button = QPushButton(self)
+        #* Only an icon inside, so screen readers get the name from here (the caption uses it too)
+        button.setAccessibleName(name)
         button.setIcon(QIcon(str(ICONS[icon_key])))
-        button.setIconSize(QSize(24, 24))
+        button.setIconSize(QSize(ALARM_ICON_SIZE, ALARM_ICON_SIZE))
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setObjectName(object_name)
-        button.setFixedSize(240, 84)
+        button.setObjectName("btn-alarm")
+        HoverGlow(button)
+        #* After the glow, which fixes the button at the size its icon asks for
+        button.setFixedSize(ALARM_BTN_SIZE, ALARM_BTN_SIZE)
         return button
+
+
+    def with_caption(self, button: QPushButton) -> QVBoxLayout:
+        caption = QLabel(button.accessibleName(), self)
+        caption.setObjectName("alarm-btn-caption")
+        caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        layout = QVBoxLayout()
+        layout.setSpacing(12)
+        layout.addWidget(button, 0, Qt.AlignmentFlag.AlignHCenter)
+        layout.addWidget(caption)
+        return layout
 
 
     def start_current_time_clock(self) -> None:

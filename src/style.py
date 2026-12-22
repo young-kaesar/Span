@@ -345,7 +345,7 @@ QSlider::handle:horizontal:hover {
 
 /* ---------- ALARM PAGE ---------- */
 
-QLabel#alarm-clock-label {
+QLabel#alarm-clock-label, QLabel#alarm-btn-caption {
     color: #8A8AA0;
 }
 
@@ -355,16 +355,18 @@ QLabel#alarm-clock-value {
     font-weight: 300;
 }
 
-QPushButton#btn-repeat, QPushButton#btn-stop {
+/* The radius is half of ALARM_BTN_SIZE: a full circle */
+QPushButton#btn-alarm {
     background-color: #1d1d2a;
-    border: 1px solid #3A3A52;
-    border-radius: 8px;
-    color: #f0f6ff;
-    font-size: 30px;
-    font-weight: 300;
+    border: none;
+    border-radius: 38px;
 }
 
-QPushButton#btn-repeat:hover, QPushButton#btn-stop:hover {
-    border-color: #4a4a68;
+QPushButton#btn-alarm:hover {
+    background-color: #26263C;
+}
+
+QPushButton#btn-alarm:pressed {
+    background-color: #1B1B2E;
 }
 """
