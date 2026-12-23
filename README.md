@@ -35,8 +35,6 @@ python src/main.py
 
 On Windows, activate the environment with `.venv\Scripts\activate` instead.
 
-Run it from the project's root folder, as above: some icons are loaded relative to it.
-
 ## Tests
 
 ```bash

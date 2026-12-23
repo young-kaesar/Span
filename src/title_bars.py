@@ -27,26 +27,13 @@ def title_bar_layout(parent: QWidget) -> QHBoxLayout:
     return layout
 
 
-class DraggableBar(QWidget):
-    """A fixed height strip that moves the whole window when dragged.
-    Used bare on the alarm page, where no buttons are shown."""
-
-    def __init__(self):
-        super().__init__()
-        self.setFixedHeight(TITLE_BAR_HEIGHT)
-
-
-    def mousePressEvent(self, event) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
-            self.window().windowHandle().startSystemMove()
-        super().mousePressEvent(event)
-
-
-class TitleBar(DraggableBar):
+class TitleBar(QWidget):
+    """Moves the whole window when dragged"""
     preferences_btn_signal = pyqtSignal()
 
     def __init__(self):
         super().__init__()
+        self.setFixedHeight(TITLE_BAR_HEIGHT)
         self.preferences_btn = make_title_btn("dots_btn", "btn-title", icon_size=18)
         self.minimize_btn = make_title_btn("minimize_btn", "btn-title", pointer=False)
         self.maximize_btn = make_title_btn("maximize_btn", "btn-title", pointer=False)
@@ -54,7 +41,6 @@ class TitleBar(DraggableBar):
         #* Optional, see set_maximize_enabled
         self.maximize_btn.hide()
         self.maximize_enabled = False
-        self.buttons_visible = True
 
         layout = title_bar_layout(self)
         layout.setSpacing(4)
@@ -71,9 +57,14 @@ class TitleBar(DraggableBar):
         self.close_btn.clicked.connect(lambda: self.window().close())
 
 
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.window().windowHandle().startSystemMove()
+        super().mousePressEvent(event)
+
+
     #* Without its buttons the bar is still there, as an empty strip to drag the window by
     def set_buttons_visible(self, visible: bool) -> None:
-        self.buttons_visible = visible
         for btn in (self.preferences_btn, self.minimize_btn, self.close_btn):
             btn.setVisible(visible)
         self.maximize_btn.setVisible(visible and self.maximize_enabled)
@@ -81,7 +72,7 @@ class TitleBar(DraggableBar):
 
     def set_maximize_enabled(self, enabled: bool) -> None:
         self.maximize_enabled = enabled
-        self.maximize_btn.setVisible(enabled and self.buttons_visible)
+        self.maximize_btn.setVisible(enabled)
 
 
     def toggle_maximized(self) -> None:

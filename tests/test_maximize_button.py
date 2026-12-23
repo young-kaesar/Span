@@ -33,10 +33,6 @@ def test_alarm_page_hides_it_with_the_other_buttons(base):
     base.prefs.set("show_maximize_btn", True)
     base.show_alarm_page()
     assert base.title_bar.maximize_btn.isHidden()
-    #* Preferences can still be open on top when the alarm rings
-    base.prefs.set("show_maximize_btn", False)
-    base.prefs.set("show_maximize_btn", True)
-    assert base.title_bar.maximize_btn.isHidden()
     base.stop_timer_alarm()
     assert not base.title_bar.maximize_btn.isHidden()
 

@@ -1,4 +1,4 @@
-#* Colors used from Python code (custom painting, palettes, third party widgets)
+#* Colors used from Python code (custom painting, palettes)
 #* that the stylesheet below can't reach
 WINDOW_BG_COLOR = "#13131c"
 RAISED_BG_COLOR = "#1d1d2a"
@@ -33,16 +33,6 @@ QWidget {
     font-family: "Inter Variable", "Inter", "Segoe UI", "Noto Sans", "Ubuntu", sans-serif;
     font-size: 13px;
     color: #f0f6ff;
-}
-
-QLabel {
-    background: transparent;
-    color: #f0f6ff;
-}
-
-/* ---------- SIZE GRIP ---------- */
-QSizeGrip {
-    background: transparent;
 }
 
 /* ---------- TOOLTIPS & MENUS ---------- */
@@ -85,8 +75,6 @@ QPushButton#btn-title, QPushButton#btn-close {
 
 QPushButton#btn-title:hover {
     background-color: rgba(255,255,255,0.07);
-    color: #FFFFFF;
-    border: none;
     border-radius: 12px;
 }
 
@@ -108,16 +96,10 @@ QLineEdit#digits-field {
     padding: 0;
     color: #f0f6ff;
     font-size: 73px;
-    font-weight: 300;
-    selection-background-color: #4a89d9;
 }
 
 QLineEdit#digits-field[dim="true"] {
     color: #55556E;
-}
-
-QLabel#digits-colon {
-    background: transparent;
 }
 
 /* ---------- START/CANCEL BUTTONS ---------- */
@@ -134,10 +116,6 @@ QPushButton#btn-cancel {
     border: none;
     padding-bottom: 12px;
     margin-right: 10px;
-}
-
-QPushButton#btn-cancel:disabled {
-    color: #4A4A5E;
 }
 
 /* ---------- PRESET (timer page) ---------- */
@@ -164,17 +142,6 @@ QPushButton#btn-preset:pressed {
 
 QLabel#pref-title {
     font-size: 15px;
-}
-
-QLabel#pref-label {
-    color: #f0f6ff;
-    margin-right: 0px;
-    padding-right: 0px;
-}
-
-QLabel#tooltip-icon {
-    margin-left: 0px;
-    padding: 0px;
 }
 
 /* The fields' transparent bottom border is the room for their Underline */
@@ -232,11 +199,11 @@ QSpinBox#minutes-box::up-arrow, QSpinBox#minutes-box::down-arrow {
 }
 
 QSpinBox#minutes-box::up-arrow {
-    image: url(static/images/icons/up-arrow.svg);
+    image: url(icons:up-arrow.svg);
 }
 
 QSpinBox#minutes-box::down-arrow {
-    image: url(static/images/icons/down-arrow.svg);
+    image: url(icons:down-arrow.svg);
 }
 
 /* Preset times: 3 slots and 2 colons sharing one Underline */
@@ -245,11 +212,6 @@ QLineEdit#time-edit-slot {
     background-color: transparent;
     border: none;
     padding: 0;
-    color: #f0f6ff;
-    selection-background-color: #4a89d9;
-}
-
-QLabel#time-edit-colon {
     color: #f0f6ff;
 }
 
@@ -295,7 +257,7 @@ QComboBox::drop-down {
 }
 
 QComboBox::down-arrow {
-    image: url(static/images/icons/down-arrow.svg);
+    image: url(icons:down-arrow.svg);
     min-height: 20px;
 }
 
@@ -388,7 +350,6 @@ QLabel#alarm-clock-label, QLabel#alarm-btn-caption {
 QLabel#alarm-clock-value {
     color: #f0f6ff;
     font-size: 26px;
-    font-weight: 300;
 }
 
 /* The radius is half of ALARM_BTN_SIZE: a full circle */

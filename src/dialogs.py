@@ -8,11 +8,11 @@ from window_shadow import WindowShadow
 from style import RADIO_COLORS, RAISED_BG_COLOR, WINDOW_RADIUS
 from config import APP_VERSION, CHOICES, COPYRIGHT, DEFAULT_PREFERENCES, ICONS, REPO_URL
 
-from PyQt6.QtCore import Qt, QMargins, QPoint, QPointF, QRect, QSize, QUrl, pyqtSignal
+from PyQt6.QtCore import Qt, QPoint, QPointF, QRect, QSize, QUrl, pyqtSignal
 from PyQt6.QtGui import QColor, QDesktopServices, QIcon, QMouseEvent, QPainter
 from PyQt6.QtWidgets import (
     QWidget, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QButtonGroup, QSlider, QStyle, QStyleOptionSlider
+    QSlider, QStyle, QStyleOptionSlider
     )
 
 
@@ -25,18 +25,16 @@ class FramelessDialog(QDialog):
         super().__init__(parent)
         self.prefs = prefs
         self.custom_title_bar = DialogTitleBar()
-        self.shadow = WindowShadow(self) if with_shadow else None
+        self.shadow = WindowShadow(self, enabled=with_shadow)
 
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self.setObjectName("dialog")
         #* Without an explicit size, the subclass calls fit_to_content() once its layout is built
         if width and height:
             self.setFixedSize(width, height)
 
         self.main_layout = QVBoxLayout(self)
-        self.main_layout.setContentsMargins(self.shadow.margins() if self.shadow else QMargins())
+        self.main_layout.setContentsMargins(self.shadow.margins())
         self.main_layout.setSpacing(0)
         self.main_layout.addWidget(self.custom_title_bar)
 
@@ -46,33 +44,27 @@ class FramelessDialog(QDialog):
 
     def fit_to_content(self, min_width: int = 0) -> None:
         hint = self.sizeHint()
-        if self.shadow:
-            min_width += 2 * self.shadow.room
-        self.setFixedSize(max(hint.width(), min_width), hint.height())
+        self.setFixedSize(max(hint.width(), min_width + 2 * self.shadow.room), hint.height())
 
 
     def paintEvent(self, event) -> None:
-        if self.shadow:
-            self.shadow.paint(event.rect())
-        helpers.paint_rounded_background(self, rect=self.shadow.body() if self.shadow else None)
+        self.shadow.paint(event.rect())
+        helpers.paint_rounded_background(self, self.shadow.body())
 
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
-        if self.shadow:
-            self.shadow.follow(event)
+        self.shadow.follow(event)
 
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        if self.shadow:
-            self.shadow.follow(event)
+        self.shadow.follow(event)
 
 
     def changeEvent(self, event) -> None:
         super().changeEvent(event)
-        if self.shadow:
-            self.shadow.follow(event)
+        self.shadow.follow(event)
 
 #> ―――――――――――――――――――――――――――――― SOUND CHOICE DIALOGS ――――――――――――――――――――――――――――――
 
@@ -128,31 +120,31 @@ class SoundChoiceDialog(FramelessDialog):
     """One radio button per sound, with a volume slider below. Picking a sound saves it under pref_key
     and plays a preview; the volume is saved under volume_key, which the player follows by itself"""
     opened = pyqtSignal()
+    preview_started = pyqtSignal()
 
-    def __init__(self, parent: QWidget, prefs: Preferences, pref_key: str, volume_key: str, keys: list[str],
+    def __init__(self, parent: QWidget, prefs: Preferences, pref_key: str, volume_key: str,
                  player: AlarmPlayer | BackgroundPlayer, default_key: str | None = None):
         super().__init__(parent, prefs)
         self.pref_key = pref_key
         self.volume_key = volume_key
         self.player = player
 
-        self.btn_group = QButtonGroup(self)
         self.radio_buttons: dict[str, RadioButton] = {}
 
         btn_group_layout = QVBoxLayout()
         #* The rows' own padding lines their circles up with the volume icon below
         btn_group_layout.setContentsMargins(12, 10, 12, 16)
         btn_group_layout.setSpacing(1)
-        for key in keys:
+        for key in default_first(CHOICES[pref_key], DEFAULT_PREFERENCES[pref_key]):
             btn = RadioButton(helpers.sound_label(key, default_key=default_key), **RADIO_COLORS)
             btn.clicked.connect(lambda _checked, k=key: self.save_choice_and_play_preview(sound_key=k))
-            self.btn_group.addButton(btn)
             btn_group_layout.addWidget(btn)
             self.radio_buttons[key] = btn
         self.main_layout.addLayout(btn_group_layout)
         self.main_layout.addLayout(self.make_volume_row())
 
-        self.finished.connect(lambda _result: self.stop_preview())
+        #* Stops the preview, and lets go of the sound
+        self.finished.connect(lambda _result: self.player.set_sound(key=""))
         self.fit_to_content(min_width=SOUND_DIALOG_MIN_WIDTH)
 
 
@@ -205,14 +197,8 @@ class SoundChoiceDialog(FramelessDialog):
         self.volume_slider.setValue(self.volume_before_mute if muted else 0)
 
 
-    def stop_preview(self) -> None:
-        raise NotImplementedError
-
-
     def showEvent(self, event) -> None:
-        saved_button = self.radio_buttons.get(self.prefs.get(key=self.pref_key))
-        if saved_button:
-            saved_button.setChecked(True)
+        self.radio_buttons[self.prefs.get(key=self.pref_key)].setChecked(True)
         for btn in self.radio_buttons.values():
             btn.settle()
         super().showEvent(event)
@@ -222,24 +208,19 @@ class SoundChoiceDialog(FramelessDialog):
     def save_choice_and_play_preview(self, sound_key: str) -> None:
         self.player.set_sound(key=sound_key)
         self.player.play_preview()
+        self.preview_started.emit()
         self.prefs.set(key=self.pref_key, value=sound_key)
 
 
 class ChooseAlarmSoundDialog(SoundChoiceDialog):
     def __init__(self, parent: QWidget, prefs: Preferences):
-        default_key = DEFAULT_PREFERENCES["alarm_sound"]
         super().__init__(
             parent, prefs,
             pref_key="alarm_sound",
             volume_key="alarm_volume",
-            keys=default_first(CHOICES["alarm_sound"], default_key),
             player=AlarmPlayer(sound_key="", prefs=prefs),
-            default_key=default_key,
+            default_key=DEFAULT_PREFERENCES["alarm_sound"],
         )
-
-
-    def stop_preview(self) -> None:
-        self.player.stop_playing()
 
 
 class ChooseBackgroundSoundDialog(SoundChoiceDialog):
@@ -248,15 +229,8 @@ class ChooseBackgroundSoundDialog(SoundChoiceDialog):
             parent, prefs,
             pref_key="background_noise",
             volume_key="user_volume",
-            keys=default_first(CHOICES["background_noise"], DEFAULT_PREFERENCES["background_noise"]),
             player=BackgroundPlayer(sound_key="", prefs=prefs),
         )
-
-
-    #* Even if "play only when timer is on" is False, the preview should stop
-    #* so that the constant one starts
-    def stop_preview(self) -> None:
-        self.player.stop()
 
 #> ―――――――――――――――――――――――――――――― RESET CONFIRMATION ――――――――――――――――――――――――――――――
 

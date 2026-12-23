@@ -67,8 +67,6 @@ class Base(QWidget):
 
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self.setObjectName("base")
 
         #* There's no native title bar, but these two are still used for the taskbar icon.
         #* On Wayland the icon comes from the launcher instead, see APP_ID
@@ -86,7 +84,9 @@ class Base(QWidget):
 
         #* open() is window modal but doesn't block like exec(), so the countdown keeps ticking
         self.title_bar.preferences_btn_signal.connect(self.preferences_dialog.open)
-        self.preferences_dialog.background_dialog_closed.connect(self.timer_page.play_background_noise_if_wanted)
+        self.preferences_dialog.background_dialog_closed.connect(self.timer_page.refresh_background_noise)
+        #* Or the preview would play on top of it. It comes back once the dialog closes
+        self.preferences_dialog.background_sound_dialog.preview_started.connect(self.timer_page.background_noise.stop)
         self.preferences_dialog.alarm_dialog_toggled.connect(self.timer_page.on_alarm_dialog_toggled)
 
         #* When the time's up, the signal changes to the separate alarm page
@@ -118,8 +118,7 @@ class Base(QWidget):
     def paintEvent(self, event) -> None:
         self.shadow.paint(event.rect())
         #* Square corners while maximized, or the desktop would show through them
-        helpers.paint_rounded_background(self, radius=0 if self.isMaximized() else WINDOW_RADIUS,
-                                         rect=self.shadow.body())
+        helpers.paint_rounded_background(self, self.shadow.body(), radius=0 if self.isMaximized() else WINDOW_RADIUS)
 
 
     def resizeEvent(self, event) -> None:
@@ -158,7 +157,7 @@ class Base(QWidget):
 
 
     def center_on_screen(self) -> None:
-        if QGuiApplication.platformName() == "wayland":
+        if QGuiApplication.platformName().startswith("wayland"):
             #* Wayland doesn't let a window place itself. Showing it again lets the compositor place
             #* it as it does at launch, which KWin does centered
             self.hide()
@@ -202,9 +201,9 @@ class Base(QWidget):
 
         elif key == "background_noise":
             self.preferences_dialog.refresh_background_noise_controls()
-            self.timer_page.updated_background_noise_sound()
+            self.timer_page.update_background_noise_sound()
         elif key == "play_only_when_timer_on":
-            self.timer_page.background_noise_constantly_decision(only_with_timer=value)
+            self.timer_page.refresh_background_noise()
         #* "alarm_volume" and "user_volume" (the background's) are handled by the players themselves
 
 
@@ -337,7 +336,7 @@ class Base(QWidget):
 
 
     def reveal(self) -> None:
-        if self.out_of_sight and QGuiApplication.platformName() == "wayland":
+        if self.out_of_sight and QGuiApplication.platformName().startswith("wayland"):
             #* Wayland lets a window minimize itself but not undo it, so it's closed and opened again.
             #* Its dialogs would be left behind on their own
             self.close_dialogs()
@@ -356,6 +355,8 @@ class Base(QWidget):
 
 
     def show_alarm_page(self) -> None:
+        #* An open dialog would block the alarm page's buttons
+        self.close_dialogs()
         self.reveal()
         self.timer_page.ring_alarm()
         #* The alarm page has no title bar buttons. Its own two buttons decide what happens next
@@ -376,6 +377,11 @@ class Base(QWidget):
 
 
 def main():
+    #* Span only plays audio. Otherwise Qt starts up the graphics card's video decoders with the first sound,
+    #* which takes longer than everything else at launch. A comma means none of them
+    for kind in ("DECODING", "ENCODING"):
+        os.environ.setdefault(f"QT_FFMPEG_{kind}_HW_DEVICE_TYPES", ",")
+
     #* Before the app exists: Qt registers this id with the desktop as soon as it starts
     QGuiApplication.setDesktopFileName(APP_ID)
     app = QApplication(sys.argv)

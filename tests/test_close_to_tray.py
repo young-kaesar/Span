@@ -81,15 +81,6 @@ def test_left_clicking_tray_icon_toggles_the_window(with_tray, base):
     assert base.isVisible()
 
 
-def test_tray_menu_show_option_brings_the_window_back(with_tray, base):
-    base.show()
-    try_to_close(base)
-    assert base.isHidden()
-    show_action = tray_action(base, "Show Span")
-    show_action.trigger()
-    assert base.isVisible()
-
-
 def test_tray_menu_quit_option_removes_icon_and_quits_app(with_tray, base, monkeypatch):
     quit_mock = Mock()
     monkeypatch.setattr(QApplication, "quit", quit_mock)
@@ -108,24 +99,20 @@ def test_alarm_page_brings_hidden_window_back(with_tray, base):
     assert base.stack.currentWidget() == base.alarm_page
 
 
-def window_action(base):
-    return base.tray_window_action
-
-
 def test_tray_menu_offers_minimize_while_the_window_is_showing(with_tray, base):
     base.show()
-    assert window_action(base).text() == "Minimize to tray"
-    window_action(base).trigger()
+    assert base.tray_window_action.text() == "Minimize to tray"
+    base.tray_window_action.trigger()
     assert base.isHidden()
 
 
 def test_tray_menu_offers_show_once_hidden_to_tray(with_tray, base):
     base.show()
     try_to_close(base)
-    assert window_action(base).text() == "Show Span"
-    window_action(base).trigger()
+    assert base.tray_window_action.text() == "Show Span"
+    base.tray_window_action.trigger()
     assert base.isVisible()
-    assert window_action(base).text() == "Minimize to tray"
+    assert base.tray_window_action.text() == "Minimize to tray"
 
 
 def test_tray_menu_offers_show_while_minimized(qtbot, with_tray, base):
@@ -133,8 +120,7 @@ def test_tray_menu_offers_show_while_minimized(qtbot, with_tray, base):
     qtbot.waitExposed(base)
     base.showMinimized()
     qtbot.waitUntil(base.isMinimized, timeout=1000)
-    assert window_action(base).text() == "Show Span"
-
+    assert base.tray_window_action.text() == "Show Span"
 
 
 @pytest.mark.parametrize("hide", (

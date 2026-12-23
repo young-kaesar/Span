@@ -5,8 +5,8 @@ from alarm_audio import AlarmPlayer, NotificationSound, WAKE_OUTPUT_SECS
 from background_audio import BackgroundPlayer
 from hover_glow import HoverGlow
 from preset_button import PresetButton
-from time_entry import DigitSlot, TimeEntry, to_digits, total_seconds, MAX_SECONDS
-from config import APP_ID, CUSTOM_WARNING, ICONS, PRESET_SLOTS, preset_time_key
+from time_entry import DigitSlot, TimeEntry, total_seconds, MAX_SECONDS
+from config import CUSTOM_WARNING, ICONS, PRESET_SLOTS, preset_time_key
 
 from PyQt6.QtGui import QIcon, QShortcut, QKeySequence
 from PyQt6.QtCore import QTime, QTimer, pyqtSignal, Qt, QSize, QPropertyAnimation, QEasingCurve
@@ -67,7 +67,7 @@ class TimerPage(QWidget):
         self.notif_sound = NotificationSound()
         self.alarm_sound = AlarmPlayer(sound_key=self.prefs.get("alarm_sound"), prefs=prefs)
         self.background_noise = BackgroundPlayer(sound_key=self.prefs.get("background_noise"), prefs=prefs)
-        self.background_noise_constantly_decision(only_with_timer=self.prefs.get(key="play_only_when_timer_on"))
+        self.refresh_background_noise()
 
         self.start_icon = QIcon(str(ICONS["start_btn"]))
         self.pause_icon = QIcon(str(ICONS["pause_btn"]))
@@ -132,7 +132,6 @@ class TimerPage(QWidget):
         colon_pixmap = helpers.icon_pixmap("colon", width=52)
         for colon in (self.colon, self.colon2):
             colon.setPixmap(colon_pixmap)
-            colon.setObjectName("digits-colon")
             colon.setFixedSize(COLON_WIDTH, CLOCK_HEIGHT)
             colon.setAlignment(Qt.AlignmentFlag.AlignCenter)
             opacity = QGraphicsOpacityEffect(colon)
@@ -292,31 +291,21 @@ class TimerPage(QWidget):
         if self.time.isValid():
             return
 
-        parsed = QTime.fromString(time, "HH:mm:ss")
-        if not parsed.isValid():
-            return
-
-        self.show_time(parsed)
+        self.show_time(QTime.fromString(time, "HH:mm:ss"))
         self.start_timer()
 
     #> ――――――――――――――― SOUNDS ―――――――――――――――
 
-    def background_noise_constantly_decision(self, only_with_timer: bool) -> None:
-        if not only_with_timer:
+    def refresh_background_noise(self) -> None:
+        if self.timer.isActive() or not self.prefs.get(key="play_only_when_timer_on"):
             self.background_noise.play()
         #* Paused with the timer, it stays paused, to resume from the same spot
-        elif self.background_noise.is_on() and not self.timer.isActive():
+        elif self.background_noise.is_on():
             self.background_noise.stop()
 
 
-    def updated_background_noise_sound(self) -> None:
+    def update_background_noise_sound(self) -> None:
         self.background_noise.set_sound(key=self.prefs.get(key="background_noise"))
-
-
-    def play_background_noise_if_wanted(self) -> None:
-        wanted = self.timer.isActive() or not self.prefs.get(key="play_only_when_timer_on")
-        if wanted:
-            self.background_noise.play()
 
 
     def pause_background_noise_if_timer_only(self) -> None:
@@ -337,12 +326,13 @@ class TimerPage(QWidget):
 
 
     def ring_alarm(self) -> None:
+        self.background_noise.pause()
         self.alarm_sound.play_infinite_loop()
 
 
     def silence_alarm(self) -> None:
         self.alarm_sound.stop_playing()
-        self.background_noise_constantly_decision(only_with_timer=self.prefs.get("play_only_when_timer_on"))
+        self.refresh_background_noise()
 
     #> ――――――――――――――― WARNING BEFORE END ―――――――――――――――
 
@@ -363,7 +353,7 @@ class TimerPage(QWidget):
         QTimer.singleShot(timeout_ms, self.on_warning_over)
 
         icon_path = str(ICONS["logo"])
-        sent = send_notification(title, text, icon=icon_path, timeout_ms=timeout_ms, desktop_entry=APP_ID)
+        sent = send_notification(title, text, icon=icon_path, timeout_ms=timeout_ms)
         if not sent and self.tray_icon.isVisible():
             self.tray_icon.showMessage(title, text, QIcon(icon_path), timeout_ms)
         self.notif_sound.play()
@@ -393,9 +383,9 @@ class TimerPage(QWidget):
         if dim == self.digits_dimmed:
             return
         self.digits_dimmed = dim
-        for widget in (*self.digits_fields, self.colon, self.colon2):
-            widget.setProperty("dim", dim)
-            helpers.refresh_style(widget)
+        for field in self.digits_fields:
+            field.setProperty("dim", dim)
+            helpers.refresh_style(field)
         for opacity in self.colon_opacities:
             opacity.setOpacity(0.35 if dim else 1.0)
 
@@ -448,7 +438,7 @@ class TimerPage(QWidget):
 
         #* .isValid() is False when the QTime is null, meaning no countdown has been set yet
         if not self.time.isValid():
-            seconds = total_seconds(to_digits([field.text() for field in self.digits_fields]))
+            seconds = total_seconds(self.time_entry.digits())
             if not 0 < seconds <= MAX_SECONDS:
                 self.flash_empty_fields()
                 return
@@ -465,7 +455,6 @@ class TimerPage(QWidget):
         self.background_noise.play()
         self.set_fields_read_only(True)
         self.start_and_pause_glow.set_icon(self.pause_icon)
-        self.cancel_btn.setEnabled(True)
         self.timer_started_signal.emit()
 
 
@@ -482,7 +471,6 @@ class TimerPage(QWidget):
             field.clear()
         self.set_fields_read_only(False)
         self.start_and_pause_glow.set_icon(self.start_icon)
-        self.cancel_btn.setDisabled(True)
         self.seconds_field.setFocus()
 
 
@@ -505,7 +493,6 @@ class TimerPage(QWidget):
 
         if self.time == MIDNIGHT:
             self.clear_timer()
-            self.background_noise.pause()
             self.alarm_signal.emit() #* Changes to the alarm page and plays the alarm
 
 

@@ -177,9 +177,6 @@ class TimeEntry(QObject):
 
 
     def eventFilter(self, field: QObject, event: QEvent) -> bool:
-        if event.type() == QEvent.Type.FocusIn:
-            field.setCursorPosition(len(field.text()))
-            return False
         #* A text field claims Space for typing. Not claiming it lets the window's Space shortcut
         #* (pause/resume) fire while a field has focus, which is nearly always
         if event.type() == QEvent.Type.ShortcutOverride and event.key() == Qt.Key.Key_Space:
@@ -197,9 +194,9 @@ class TimeEntry(QObject):
             self.fields[slot + 1].setFocus()
         elif not field.isReadOnly():
             if event.text().isdigit() and len(event.text()) == 1:
-                self.apply(shift_in(self.digits(), slot, event.text()), field)
+                self.apply(shift_in(self.digits(), slot, event.text()))
             elif key == Qt.Key.Key_Backspace:
-                self.apply(shift_out(self.digits(), slot), field)
+                self.apply(shift_out(self.digits(), slot))
         return True
 
 
@@ -207,12 +204,11 @@ class TimeEntry(QObject):
         return to_digits([field.text() for field in self.fields])
 
 
-    def apply(self, digits: str | None, focused: QLineEdit) -> None:
+    def apply(self, digits: str | None) -> None:
         if digits is None:
             return
         for field, text in zip(self.fields, to_texts(digits)):
             field.setText(text)
-        focused.setCursorPosition(len(focused.text()))
 
 #> ――――――――――――――― COMPACT HH:MM:SS FIELD (preferences) ―――――――――――――――
 
@@ -243,7 +239,6 @@ class TimeEdit(QWidget):
             layout.addWidget(slot)
         layout.addStretch()
         for colon in self.colons:
-            colon.setObjectName("time-edit-colon")
             colon.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         #* Tab lands on seconds, where typing starts; the arrows reach the other slots
@@ -254,7 +249,6 @@ class TimeEdit(QWidget):
         self.entry = TimeEntry(self.slots)
         self.entry.submitted.connect(self.committed)
         self.setText(text)
-        self.setReadOnly(False)
 
 
     def eventFilter(self, slot: QObject, event: QEvent) -> bool:

@@ -85,9 +85,33 @@ def test_a_new_sound_waits_for_the_old_one_to_fade_out(qtbot, base):
     start_playing(qtbot, base)
     base.prefs.set("background_noise", "background2")
     assert player.track.sound.path == BACKGROUND_SOUNDS["background1"]
-    base.timer_page.play_background_noise_if_wanted()
+    base.timer_page.refresh_background_noise()
     fade_until(base, 1)
     assert player.track.sound.path == BACKGROUND_SOUNDS["background2"]
     assert player.playing
     fade_until(base, 1)
     assert volume(base) == 0.5
+
+
+def test_previewing_the_sound_already_in_use_replaces_it_until_the_dialog_closes(qtbot, base):
+    player = base.timer_page.background_noise.player
+    start_playing(qtbot, base)
+    dialog = base.preferences_dialog.background_sound_dialog
+    dialog.open()
+    dialog.radio_buttons["background1"].click()
+    fade_until(base, 1)
+    assert dialog.player.player.playing and not player.playing
+    dialog.close()
+    assert player.playing
+
+
+def test_the_alarm_closes_open_dialogs_and_keeps_the_background_sound_off(qtbot, base):
+    base.prefs.set("play_only_when_timer_on", False)
+    preferences = base.preferences_dialog
+    start_playing(qtbot, base, seconds="1")
+    preferences.open()
+    preferences.background_sound_dialog.open()
+    tick(base)
+    assert not preferences.isVisible()
+    assert not preferences.background_sound_dialog.isVisible()
+    assert not base.timer_page.background_noise.is_on()

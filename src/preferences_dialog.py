@@ -42,7 +42,6 @@ class PreferencesDialog(FramelessDialog):
         super().__init__(parent, prefs, with_shadow=True)
 
         self.switches: dict[str, Switch] = {}
-        self.combos: dict[str, QComboBox] = {}
 
         self.close_to_tray_switch = self.make_switch(key="close_to_tray")
         self.minimize_on_start_switch = self.make_switch(key="minimize_on_start")
@@ -60,7 +59,6 @@ class PreferencesDialog(FramelessDialog):
         self.custom_warning_box.valueChanged.connect(lambda value: self.prefs.set(key="custom_warning_min", value=value))
         #: Short for minutes, shown after a number
         self.custom_warning_unit = QLabel(self.tr("min"))
-        self.custom_warning_unit.setObjectName("pref-label")
         #* The row is dimmed unless "Custom" is picked, with these two hidden. They still take up
         #* their space, so the rows below don't move
         for widget in (self.custom_warning_box, self.custom_warning_unit):
@@ -202,19 +200,16 @@ class PreferencesDialog(FramelessDialog):
 
 
     @staticmethod
-    def row(text: str | None, icon: QLabel | None, *widgets: QWidget, indent: int = 0) -> QHBoxLayout:
+    def row(text: str, icon: QLabel | None, *widgets: QWidget, indent: int = 0) -> QHBoxLayout:
         layout = QHBoxLayout()
         layout.addSpacing(indent)
-        if text:
-            label = QLabel(text)
-            label.setObjectName("pref-label")
-            #* The info icon sits closer to its text than the row's usual spacing
-            text_and_icon = QHBoxLayout()
-            text_and_icon.setSpacing(ICON_SPACING)
-            text_and_icon.addWidget(label)
-            if icon:
-                text_and_icon.addWidget(icon)
-            layout.addLayout(text_and_icon)
+        #* The info icon sits closer to its text than the row's usual spacing
+        text_and_icon = QHBoxLayout()
+        text_and_icon.setSpacing(ICON_SPACING)
+        text_and_icon.addWidget(QLabel(text))
+        if icon:
+            text_and_icon.addWidget(icon)
+        layout.addLayout(text_and_icon)
         layout.addStretch()
         for widget in widgets:
             layout.addWidget(widget)
@@ -280,13 +275,11 @@ class PreferencesDialog(FramelessDialog):
 
         self.select_combo_value(combo, key)
         combo.activated.connect(lambda index: self.prefs.set(key=key, value=combo.itemData(index)))
-        self.combos[key] = combo
         return combo
 
 
     def select_combo_value(self, combo: QComboBox, key: str) -> None:
-        #* findData returns -1 when not found, so fall back to the first item
-        combo.setCurrentIndex(max(combo.findData(self.prefs.get(key=key)), 0))
+        combo.setCurrentIndex(combo.findData(self.prefs.get(key=key)))
 
 
     def make_pref_field(self, text: str) -> QLineEdit:
@@ -354,8 +347,7 @@ class PreferencesDialog(FramelessDialog):
         for key, switch in self.switches.items():
             switch.setChecked(self.prefs.get(key=key))
 
-        for key, combo in self.combos.items():
-            self.select_combo_value(combo, key)
+        self.select_combo_value(self.warning_bfr_end, key="warning_bfr_end")
 
         for n in PRESET_SLOTS:
             self.preset_time_fields[n].setText(self.prefs.get(key=preset_time_key(n)))

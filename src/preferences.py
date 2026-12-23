@@ -31,8 +31,6 @@ class Preferences(QObject):
 
     #* DEFAULT_PREFERENCES dict is not altered, only the .ini file
     def set(self, key: str, value: object) -> None:
-        if key not in DEFAULT_PREFERENCES:
-            raise KeyError(key)
         if key in PATTERNS and not PATTERNS[key].fullmatch(value):
             raise ValueError(f"{value!r} is not a valid value for {key}")
         if value == self.get(key):

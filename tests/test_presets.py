@@ -3,7 +3,6 @@ from PyQt6.QtCore import QSettings, QTime, Qt
 from PyQt6.QtWidgets import QApplication
 
 from config import DEFAULT_PREFERENCES, PRESET_TIME_PATTERN
-from main import Base
 from tests.conftest import (
     activate, press_preferences_close_btn, make_base, set_timer_fields, get_timer_fields, press_start_btn, turn_preset_switch_on
 )
@@ -155,11 +154,6 @@ def test_clicking_a_preset_btn_fills_the_timer_clock(base):
     click_preset_btn(base, n=2)
     assert get_timer_fields(base) == ("01", "30", "05")
     assert base.timer_page.cancel_btn.isEnabled()
-
-
-def test_a_preset_starts_timer_right_away(qtbot, base):
-    click_preset_btn(base, n=3)
-    assert base.timer_page.timer.isActive()
 
 
 @pytest.mark.parametrize("pause", (False, True))

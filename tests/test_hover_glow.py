@@ -44,13 +44,13 @@ def test_switch_brightens_while_hovered_but_not_when_disabled(qtbot, base):
     dialog = base.preferences_dialog
     switch = dialog.show_presets_switch
     hover(switch)
-    qtbot.waitUntil(lambda: switch.hover == 1.0)
+    qtbot.waitUntil(lambda: switch.hover.value == 1.0)
     hover(switch, entering=False)
-    qtbot.waitUntil(lambda: switch.hover == 0.0)
+    qtbot.waitUntil(lambda: switch.hover.value == 0.0)
 
     #* "Only play while the timer is running" is disabled while Background sound is "None"
     locked = dialog.play_only_when_timer_on
     assert not locked.isEnabled()
     hover(locked)
     qtbot.wait(50)
-    assert locked.hover == 0.0
+    assert locked.hover.value == 0.0

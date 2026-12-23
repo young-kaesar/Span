@@ -132,7 +132,9 @@ CHOICES = {
     "warning_bfr_end": list(WARNING_OPTIONS.values()),
     "custom_warning_min": range(CUSTOM_WARNING_MIN, CUSTOM_WARNING_MAX + 1),
     "alarm_sound": [NO_SOUND, *ALARM_SOUNDS],
-    "background_noise": [NO_SOUND, *(key for key in BACKGROUND_SOUNDS)],
+    "background_noise": [NO_SOUND, *BACKGROUND_SOUNDS],
+    "alarm_volume": range(101),
+    "user_volume": range(101),
 }
 
 ICONS = {
@@ -140,7 +142,6 @@ ICONS = {
     "close_btn": ICONS_PATH / "close-btn.svg",
     "colon": ICONS_PATH / "colon.svg",
     "dots_btn": ICONS_PATH / "dots-btn.svg",
-    "down_arrow": ICONS_PATH / "down-arrow.svg",
     "github": ICONS_PATH / "github.svg",
     "info": ICONS_PATH / "info.svg",
     "logo": ICONS_PATH / "logo.svg",

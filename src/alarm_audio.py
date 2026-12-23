@@ -46,7 +46,7 @@ class AlarmPlayer(QObject):
 
 
     def play_preview(self) -> None:
-        self._play(PREVIEW_LOOP) #* 3
+        self._play(PREVIEW_LOOP)
 
 
     def play_infinite_loop(self) -> None:

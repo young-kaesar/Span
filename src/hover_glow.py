@@ -1,5 +1,5 @@
-from PyQt6.QtCore import QObject, QEvent, QPropertyAnimation, QEasingCurve, QSize, pyqtProperty
-from PyQt6.QtGui import QIcon, QPainter, QColor, QPixmap
+from PyQt6.QtCore import QObject, QEvent, QPropertyAnimation, QEasingCurve, pyqtProperty
+from PyQt6.QtGui import QIcon, QPainter, QColor
 from PyQt6.QtWidgets import QPushButton
 
 

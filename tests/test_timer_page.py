@@ -109,10 +109,11 @@ def test_pause_keeps_time_and_resume_continues(qtbot, base):
 
 def test_timeout_signal_drives_the_display(qtbot, base):
     assert base.timer_page.timer.interval() == 1000
+    base.timer_page.resume_ms = 1 #* The first tick comes right away
     set_timer_fields(base, s="05")
     press_start_btn(qtbot, base)
-    #* waitUntil() returns as soon as the condition is true, while timeout is the max of time the test can go
-    qtbot.waitUntil(lambda: base.timer_page.seconds_field.text() == "04", timeout=2500)
+    qtbot.waitUntil(lambda: base.timer_page.seconds_field.text() == "04", timeout=1000)
+    assert base.timer_page.timer.interval() == 1000
 
 
 

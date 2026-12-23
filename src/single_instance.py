@@ -7,8 +7,8 @@ from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 class SingleInstanceMessenger(QObject):
     show_requested = pyqtSignal()
 
-    def __init__(self, name: str, parent: QObject | None = None):
-        super().__init__(parent)
+    def __init__(self, name: str):
+        super().__init__()
         self.name = name
         self.server = QLocalServer(self)
         self.server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)

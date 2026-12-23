@@ -49,10 +49,10 @@ class WindowShadow:
     """The window leaves margins() free around its content, calls paint() before painting its own
     background on body(), and passes its show, resize and change events to follow()"""
 
-    def __init__(self, window: QWidget, grab_room: int = 0):
+    def __init__(self, window: QWidget, grab_room: int = 0, enabled: bool = True):
         self.window = window
         self.grab_room = grab_room
-        self.set_margins = find_set_margins()
+        self.set_margins = find_set_margins() if enabled else None
         self.room = SHADOW_ROOM if self.set_margins else 0
         #* 0 while another window is active, 1 while this one is
         self.focus = Glide(window, FADE_MS)
