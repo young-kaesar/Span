@@ -7,9 +7,21 @@
 Span is a simple, minimalist focus timer. It doesn't use the pomodoro technique. You choose how long you want to focus, start the timer and get on with it.
 
 <p align="center">
-  <img src="static/images/screenshots/timer.png" width="49%" alt="Span counting down, with 42 minutes left">
-  <img src="static/images/screenshots/presets.png" width="49%" alt="Span with its three presets above the clock">
+  <img src="static/images/screenshots/timer.png" width="55%" alt="Span's timer, ready to set">
 </p>
+
+<details>
+<summary><b>More screenshots</b></summary>
+<br>
+<p align="center">
+  <img src="static/images/screenshots/running.png" width="49%" align="top" alt="Span counting down, with 42 minutes left">
+  <img src="static/images/screenshots/presets.png" width="49%" align="top" alt="The three presets above the clock, with the cursor over one of them">
+</p>
+<p align="center">
+  <img src="static/images/screenshots/preferences.png" width="49%" align="top" alt="The Preferences dialog">
+  <img src="static/images/screenshots/background-sounds.png" width="49%" align="top" alt="The background sounds dialog, with Rain selected">
+</p>
+</details>
 
 ## Features
 
@@ -18,36 +30,12 @@ Span is a simple, minimalist focus timer. It doesn't use the pomodoro technique.
 - Background sounds to help with immersion
 - Lives in the system tray: closing the window keeps the timer running. If you'd rather have it quit, you can turn it off in preferences.
 
-<p align="center">
-  <img src="static/images/screenshots/preferences.png" width="60%" alt="The Preferences dialog">
-</p>
-
 ## Download
 
 Get the latest version from the [Releases page](https://github.com/young-kaesar/Span/releases/latest):
 
 - **Windows 10 and 11:** download `Span-Setup.exe` and open it. Windows may say it doesn't recognize the app, since the installer isn't signed. Click **More info**, then **Run anyway**.
 - **Linux:** download `Span-x86_64.AppImage`, allow it to run as a program in its properties (or with `chmod +x`), and open it. It needs a system from 2022 or later, such as Ubuntu 22.04. To have it in your apps menu, use [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever).
-
-## Running from source
-
-```bash
-git clone https://github.com/young-kaesar/Span.git
-cd Span
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python src/main.py
-```
-
-On Windows, activate the environment with `.venv\Scripts\activate` instead.
-
-## Tests
-
-```bash
-pip install -r requirements-dev.txt
-pytest
-```
 
 ## Credits
 
