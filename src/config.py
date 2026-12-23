@@ -1,6 +1,7 @@
 import getpass
 import os
 import re
+import sys
 from pathlib import Path
 from PyQt6.QtCore import QDir, QT_TRANSLATE_NOOP
 
@@ -21,7 +22,8 @@ TEMP_LOCK_DIR = f"{QDir.tempPath()}/span-{USER_ID}.lock"
 
 INSTANCE_SOCKET_NAME = f"span-single-instance-{USER_ID}"
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+#* Installed, everything is in the folder PyInstaller unpacks to
+BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 
 ALARMS_DIR = BASE_DIR / "static" / "audio" / "alarms"
 BACKGROUND_DIR = BASE_DIR / "static" / "audio" / "background"

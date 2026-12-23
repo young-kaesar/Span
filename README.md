@@ -22,7 +22,14 @@ Span is a simple, minimalist focus timer. It doesn't use the pomodoro technique.
   <img src="static/images/screenshots/preferences.png" width="60%" alt="The Preferences dialog">
 </p>
 
-## Running it
+## Download
+
+Get the latest version from the [Releases page](https://github.com/young-kaesar/Span/releases/latest):
+
+- **Windows 10 and 11:** download `Span-Setup.exe` and open it. Windows may say it doesn't recognize the app, since the installer isn't signed. Click **More info**, then **Run anyway**.
+- **Linux:** download `Span-x86_64.AppImage`, allow it to run as a program in its properties (or with `chmod +x`), and open it. It needs a system from 2022 or later, such as Ubuntu 22.04. To have it in your apps menu, use [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever).
+
+## Running from source
 
 ```bash
 git clone https://github.com/young-kaesar/Span.git
@@ -38,6 +45,7 @@ On Windows, activate the environment with `.venv\Scripts\activate` instead.
 ## Tests
 
 ```bash
+pip install -r requirements-dev.txt
 pytest
 ```
 

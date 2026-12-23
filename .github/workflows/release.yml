@@ -1,0 +1,118 @@
+# Builds the AppImage and the Windows installer.
+# Pushing a tag like v1.0.0 also puts both in a draft release, to try them before publishing it.
+# "Run workflow" in the Actions tab only builds them, to download from that run's page.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APPIMAGETOOL_URL: https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+  APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+
+jobs:
+  linux:
+    # The oldest one there is: the AppImage only runs on systems as new as the one it's built on
+    runs-on: ubuntu-22.04
+    env:
+      # The runner can't mount AppImages
+      APPIMAGE_EXTRACT_AND_RUN: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install -r requirements-dev.txt
+
+      - name: Check that the tag matches APP_VERSION
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(cd src && python -c 'from config import APP_VERSION; print(APP_VERSION)')"
+
+      # What Qt links to. PyInstaller leaves out whatever isn't installed
+      - name: Install Qt's system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libpulse0 libdbus-1-3 libfontconfig1 libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+            libxcb-shape0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 libwayland-client0 libwayland-cursor0 \
+            libwayland-egl1 xvfb
+
+      - run: pytest
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+      - run: pyinstaller installer/span.spec
+      - name: Make the AppImage
+        run: |
+          curl -fsSL -o /tmp/appimagetool "$APPIMAGETOOL_URL"
+          echo "$APPIMAGETOOL_SHA256  /tmp/appimagetool" | sha256sum -c
+          chmod +x /tmp/appimagetool
+          APPIMAGETOOL=/tmp/appimagetool installer/build_appimage.sh
+
+      # 124 is timeout having to stop it. Anything else means it closed by itself
+      - name: Check that it opens
+        run: |
+          code=0
+          xvfb-run timeout 10 dist/Span-x86_64.AppImage || code=$?
+          test $code = 124
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: dist/Span-x86_64.AppImage
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install -r requirements-dev.txt
+
+      - run: pytest
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+      - run: pyinstaller installer/span.spec
+      - name: Make the installer
+        run: |
+          $version = python -c "import sys; sys.path.insert(0, 'src'); from config import APP_VERSION; print(APP_VERSION)"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$version" installer\span.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      # An error at launch opens a window too, with another title
+      - name: Install it and check that it opens
+        run: |
+          Start-Process dist\Span-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
+          Start-Process "$env:LOCALAPPDATA\Programs\Span\Span.exe"
+          Start-Sleep 10
+          $title = (Get-Process Span).MainWindowTitle
+          if ($title -ne "Span") { throw "Span didn't open. Window title: '$title'" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/Span-Setup.exe
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" Span-Setup.exe Span-x86_64.AppImage --draft --generate-notes --title "Span ${GITHUB_REF_NAME#v}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

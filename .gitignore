@@ -5,6 +5,10 @@ __pycache__/
 # Virtual environment
 .venv/
 
+# Packaging
+build/
+dist/
+
 # Tests
 .pytest_cache/
 

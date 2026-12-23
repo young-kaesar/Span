@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Span
+GenericName=Focus Timer
+Comment=A simple, minimalist focus timer
+Exec=Span
+Icon=span
+Terminal=false
+Categories=Utility;Clock;
+Keywords=timer;focus;countdown;alarm;
+StartupWMClass=span
