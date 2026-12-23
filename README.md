@@ -25,8 +25,8 @@ Span is a simple, minimalist focus timer. It doesn't use the pomodoro technique.
 ## Running it
 
 ```bash
-git clone https://github.com/young-kaesar/timer.git
-cd timer
+git clone https://github.com/young-kaesar/Span.git
+cd Span
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt

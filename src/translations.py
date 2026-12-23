@@ -1,6 +1,7 @@
 """Shows the app in the system's language, if there's a translation for it in translations/.
 The .ts files are read as they are, without compiling them to .qm first: what Weblate or a contributor
-changes is what the app shows. See CONTRIBUTING.md"""
+changes is what the app shows. scripts/update_translations.py keeps them
+up to date with the texts in the code"""
 import string
 from pathlib import Path
 from xml.etree import ElementTree
