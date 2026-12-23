@@ -91,10 +91,15 @@ jobs:
       - name: Install it and check that it opens
         run: |
           Start-Process dist\Span-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
-          Start-Process "$env:LOCALAPPDATA\Programs\Span\Span.exe"
+          $span = "$env:LOCALAPPDATA\Programs\Span\Span.exe"
+          Start-Process $span
           Start-Sleep 10
           $title = (Get-Process Span).MainWindowTitle
           if ($title -ne "Span") { throw "Span didn't open. Window title: '$title'" }
+          # A second launch hands over to the first one and closes, with 0 if it was answered
+          $second = Start-Process $span -PassThru
+          $null = $second.Handle # Without it there's no ExitCode
+          if (-not $second.WaitForExit(10000) -or $second.ExitCode) { throw "The second launch wasn't answered" }
 
       - uses: actions/upload-artifact@v7
         with:
