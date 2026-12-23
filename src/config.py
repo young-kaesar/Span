@@ -10,6 +10,7 @@ APP_ID = "span"
 
 #* Shown in the About dialog
 APP_VERSION = "1.0.0"
+COPYRIGHT = "Copyright © 2026 young-kaesar"
 REPO_URL = "https://github.com/young-kaesar/timer"
 
 #* One instance per user, not per computer: on Linux everyone shares the same temp folder.
@@ -30,9 +31,9 @@ ICONS_PATH = BASE_DIR / "static" / "images" / "icons"
 FONT_PATH = BASE_DIR / "static" / "fonts" / "InterVariable.ttf"
 
 DEFAULT_PREFERENCES = {
-    "close_to_tray": False,
+    "close_to_tray": True,
     "minimize_on_start": False,
-    "show_maximize_btn": False,
+    "show_maximize_btn": True,
 
     "show_presets": False,
     "preset_time_01": "00:30:00",

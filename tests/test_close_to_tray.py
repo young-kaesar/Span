@@ -16,8 +16,8 @@ def try_to_close(base) -> QCloseEvent:
     return event
 
 
-def turn_switch_on(base) -> None:
-    base.preferences_dialog.close_to_tray_switch.setChecked(True)
+def turn_switch_off(base) -> None:
+    base.preferences_dialog.close_to_tray_switch.setChecked(False)
 
 
 def tray_action(base, text: str):
@@ -25,21 +25,13 @@ def tray_action(base, text: str):
 
 
 def test_switch_saves_the_preference(base):
-    assert base.prefs.get(key="close_to_tray") is False
-    turn_switch_on(base)
     assert base.prefs.get(key="close_to_tray") is True
+    turn_switch_off(base)
+    assert base.prefs.get(key="close_to_tray") is False
 
 
-def test_default_is_off_really_closes(base):
+def test_close_hides_to_tray_by_default(with_tray, base):
     base.show()
-    assert not base.tray_icon.isVisible()
-    assert QApplication.quitOnLastWindowClosed()
-    assert try_to_close(base).isAccepted()
-
-
-def test_close_hides_to_tray_when_enabled(with_tray, base):
-    base.show()
-    turn_switch_on(base)
     assert base.tray_icon.isVisible()
     assert not QApplication.quitOnLastWindowClosed()
     event = try_to_close(base)
@@ -47,9 +39,8 @@ def test_close_hides_to_tray_when_enabled(with_tray, base):
     assert base.isHidden()
 
 
-def test_turning_switch_off_again_restores_normal_close(with_tray, base):
-    turn_switch_on(base)
-    base.preferences_dialog.close_to_tray_switch.setChecked(False)
+def test_turning_switch_off_really_closes(with_tray, base):
+    turn_switch_off(base)
     assert not base.tray_icon.isVisible()
     assert QApplication.quitOnLastWindowClosed()
     assert try_to_close(base).isAccepted()
@@ -57,13 +48,13 @@ def test_turning_switch_off_again_restores_normal_close(with_tray, base):
 
 def test_preference_stays_on_a_restart(with_tray, qtbot, settings_path):
     first_opening = make_base(qtbot, settings_path)
-    turn_switch_on(first_opening)
+    turn_switch_off(first_opening)
     first_opening.settings.sync()
 
     second_opening = make_base(qtbot, settings_path)
-    assert second_opening.preferences_dialog.close_to_tray_switch.isChecked()
-    assert second_opening.tray_icon.isVisible()
-    assert not try_to_close(second_opening).isAccepted()
+    assert not second_opening.preferences_dialog.close_to_tray_switch.isChecked()
+    assert not second_opening.tray_icon.isVisible()
+    assert try_to_close(second_opening).isAccepted()
 
 
 def test_no_system_tray_on_a_desktop_closes_app_normally(qtbot, settings_path, monkeypatch):
@@ -83,7 +74,6 @@ def test_no_system_tray_on_a_desktop_closes_app_normally(qtbot, settings_path, m
 
 
 def test_left_clicking_tray_icon_toggles_the_window(with_tray, base):
-    turn_switch_on(base)
     base.show()
     base.on_tray_activated(QSystemTrayIcon.ActivationReason.Trigger)
     assert base.isHidden()
@@ -92,7 +82,6 @@ def test_left_clicking_tray_icon_toggles_the_window(with_tray, base):
 
 
 def test_tray_menu_show_option_brings_the_window_back(with_tray, base):
-    turn_switch_on(base)
     base.show()
     try_to_close(base)
     assert base.isHidden()
@@ -104,7 +93,6 @@ def test_tray_menu_show_option_brings_the_window_back(with_tray, base):
 def test_tray_menu_quit_option_removes_icon_and_quits_app(with_tray, base, monkeypatch):
     quit_mock = Mock()
     monkeypatch.setattr(QApplication, "quit", quit_mock)
-    turn_switch_on(base)
     quit_action = tray_action(base, "Quit")
     quit_action.trigger()
     quit_mock.assert_called_once()
@@ -112,7 +100,6 @@ def test_tray_menu_quit_option_removes_icon_and_quits_app(with_tray, base, monke
 
 
 def test_alarm_page_brings_hidden_window_back(with_tray, base):
-    turn_switch_on(base)
     base.show()
     try_to_close(base)
     assert base.isHidden()
@@ -126,7 +113,6 @@ def window_action(base):
 
 
 def test_tray_menu_offers_minimize_while_the_window_is_showing(with_tray, base):
-    turn_switch_on(base)
     base.show()
     assert window_action(base).text() == "Minimize to tray"
     window_action(base).trigger()
@@ -134,7 +120,6 @@ def test_tray_menu_offers_minimize_while_the_window_is_showing(with_tray, base):
 
 
 def test_tray_menu_offers_show_once_hidden_to_tray(with_tray, base):
-    turn_switch_on(base)
     base.show()
     try_to_close(base)
     assert window_action(base).text() == "Show Span"
@@ -144,7 +129,6 @@ def test_tray_menu_offers_show_once_hidden_to_tray(with_tray, base):
 
 
 def test_tray_menu_offers_show_while_minimized(qtbot, with_tray, base):
-    turn_switch_on(base)
     base.show()
     qtbot.waitExposed(base)
     base.showMinimized()
@@ -159,7 +143,6 @@ def test_tray_menu_offers_show_while_minimized(qtbot, with_tray, base):
     try_to_close,
 ))
 def test_hiding_to_tray_closes_open_dialogs(qtbot, with_tray, base, hide):
-    turn_switch_on(base)
     base.show()
     dialog = base.preferences_dialog
     dialog.open()
@@ -172,7 +155,6 @@ def test_hiding_to_tray_closes_open_dialogs(qtbot, with_tray, base, hide):
 
 
 def test_showing_again_after_tray_does_not_bring_dialogs_back(qtbot, with_tray, base):
-    turn_switch_on(base)
     base.show()
     base.preferences_dialog.open()
     base.tray_window_action.trigger()

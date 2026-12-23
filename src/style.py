@@ -363,6 +363,11 @@ QLabel#about-version {
     color: #8A8AA0;
 }
 
+QLabel#about-copyright {
+    font-size: 12px;
+    color: #8A8AA0;
+}
+
 QPushButton#btn-github {
     background: transparent;
     border: none;

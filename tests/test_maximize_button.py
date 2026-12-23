@@ -9,20 +9,15 @@ from tests.conftest import make_base
 def test_switch_shows_and_hides_it_between_minimize_and_close(qtbot, base, settings_path):
     bar = base.title_bar
     base.show()
-    #* Off by default
-    assert not bar.maximize_btn.isVisible()
-
-    base.preferences_dialog.show_maximize_btn_switch.setChecked(True)
-    base.layout().activate()
-    bar.layout().activate()
+    #* On by default
     assert bar.maximize_btn.isVisible()
     assert bar.minimize_btn.x() < bar.maximize_btn.x() < bar.close_btn.x()
 
-    #* Remembered on the next launch
-    assert not make_base(qtbot, settings_path).title_bar.maximize_btn.isHidden()
-
     base.preferences_dialog.show_maximize_btn_switch.setChecked(False)
     assert not bar.maximize_btn.isVisible()
+
+    #* Remembered on the next launch
+    assert make_base(qtbot, settings_path).title_bar.maximize_btn.isHidden()
 
 
 def test_clicking_it_maximizes_then_restores(qtbot, base):

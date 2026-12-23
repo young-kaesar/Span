@@ -29,7 +29,7 @@ def test_off_by_default(qtbot, shown):
     assert shown.is_on_screen()
 
 
-#* No tray involved: close_to_tray is off here
+#* No tray involved: this minimizes the window, it never hides it
 def test_minimizes_when_a_countdown_starts_and_returns_for_the_alarm(qtbot, shown):
     turn_switch_on(shown)
     shown.timer_page.preset_buttons[1].click()

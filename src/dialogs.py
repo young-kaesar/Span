@@ -7,7 +7,7 @@ from radio_button import RadioButton
 from window_shadow import WindowShadow
 from style import RADIO_COLORS, RAISED_BG_COLOR, WINDOW_RADIUS
 from config import (
-    ALARM_SOUNDS, APP_VERSION, BACKGROUND_SOUNDS, CHOICES, DEFAULT_PREFERENCES, ICONS, NO_SOUND, REPO_URL
+    ALARM_SOUNDS, APP_VERSION, BACKGROUND_SOUNDS, CHOICES, COPYRIGHT, DEFAULT_PREFERENCES, ICONS, NO_SOUND, REPO_URL
     )
 
 from PyQt6.QtCore import Qt, QMargins, QPoint, QPointF, QRect, QSize, QUrl, pyqtSignal
@@ -320,8 +320,10 @@ class AboutDialog(FramelessDialog):
         helpers.set_font_weight(self.name_lbl, 300)
         self.description_lbl = QLabel("Time. Attention. Immersion", self)
         self.description_lbl.setObjectName("about-description")
+        self.copyright_lbl = QLabel(COPYRIGHT, self)
+        self.copyright_lbl.setObjectName("about-copyright")
         #* Lines the text up with the GitHub icon, which is a bit inside its button
-        for label in (self.name_lbl, self.description_lbl):
+        for label in (self.name_lbl, self.description_lbl, self.copyright_lbl):
             label.setIndent(ABOUT_TEXT_INDENT)
         self.version_lbl = QLabel(f"Version {APP_VERSION}", self)
         self.version_lbl.setObjectName("about-version")
@@ -352,6 +354,8 @@ class AboutDialog(FramelessDialog):
         text_layout.addWidget(self.description_lbl)
         text_layout.addSpacing(18)
         text_layout.addLayout(version_row)
+        text_layout.addSpacing(8)
+        text_layout.addWidget(self.copyright_lbl)
         self.main_layout.addLayout(text_layout)
 
         self.fit_to_content()
