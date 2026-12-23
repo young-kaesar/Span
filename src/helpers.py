@@ -1,14 +1,28 @@
-from PyQt6.QtCore import QRect, Qt
+from PyQt6.QtCore import QCoreApplication, QRect, Qt
 from PyQt6.QtWidgets import QApplication, QGraphicsOpacityEffect
 from PyQt6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPixmap
-from config import ICONS, FONT_PATH
+from config import DEFAULT_PREFERENCES, FONT_PATH, ICONS, SOUND_NAMES, preset_label_key
 from style import STYLESHEET, WINDOW_BG_COLOR, WINDOW_RADIUS, DIM_OPACITY
 from tooltip import ToolTips
 
 
-def sound_label(key: str, sounds: dict, no_sound: str, default_key: str | None = None) -> str:
-    label = sounds[key].stem.title().replace("-", " ") if key != no_sound else no_sound
-    return f"{label} (Default)" if key == default_key else label
+def sound_label(key: str, default_key: str | None = None) -> str:
+    label = QCoreApplication.translate("Sounds", SOUND_NAMES[key])
+    if key != default_key:
+        return label
+    #: {} is the name of a sound
+    return QCoreApplication.translate("Sounds", "{} (Default)").format(label)
+
+
+def default_preset_label(n: int) -> str:
+    return QCoreApplication.translate("Presets", DEFAULT_PREFERENCES[preset_label_key(n)])
+
+
+#* The user's own label as it is, or the default one in the app's language
+def preset_label(prefs, n: int) -> str:
+    key = preset_label_key(n)
+    label = prefs.get(key=key)
+    return default_preset_label(n) if label == DEFAULT_PREFERENCES[key] else label
 
 
 #* The font is loaded before the stylesheet asks for it, so no widget is sized with a fallback first

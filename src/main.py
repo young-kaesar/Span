@@ -2,6 +2,7 @@ import sys, os
 
 import helpers
 from preferences import Preferences
+from translations import install_translation
 from single_instance import SingleInstanceMessenger
 from title_bars import TitleBar
 from pages import TimerPage, AlarmPage
@@ -100,7 +101,7 @@ class Base(QWidget):
         self.prefs.reset_signal.connect(self.reset_window)
 
         if not self.is_tray_available():
-            self.preferences_dialog.disable_tray_switch("No system tray available on this desktop")
+            self.preferences_dialog.disable_tray_switch(self.tr("No system tray available on this desktop"))
 
         #* Every way of quitting (close button, tray menu, logout) passes through aboutToQuit
         QApplication.instance().aboutToQuit.connect(self.save_window_geometry)
@@ -230,11 +231,11 @@ class Base(QWidget):
 
         self.tray_menu = QMenu()
         #* "Show Span" or "Minimize to tray", whichever the window's state calls for
-        self.tray_window_action = self.tray_menu.addAction("Show Span")
+        self.tray_window_action = self.tray_menu.addAction(self.tr("Show Span"))
         self.tray_window_action.triggered.connect(self.toggle_from_tray)
         self.tray_menu.aboutToShow.connect(self.refresh_tray_window_action)
         self.tray_menu.addSeparator()
-        self.tray_menu.addAction("Quit").triggered.connect(self.quit_app)
+        self.tray_menu.addAction(self.tr("Quit")).triggered.connect(self.quit_app)
 
         self.tray_icon.setContextMenu(self.tray_menu)
         self.tray_icon.activated.connect(self.on_tray_activated)
@@ -283,7 +284,7 @@ class Base(QWidget):
 
 
     def refresh_tray_window_action(self) -> None:
-        self.tray_window_action.setText("Minimize to tray" if self.is_on_screen() else "Show Span")
+        self.tray_window_action.setText(self.tr("Minimize to tray") if self.is_on_screen() else self.tr("Show Span"))
 
 
     #* Kept current on every change, not only when the menu opens: some trays (DBus menus on Linux)
@@ -379,6 +380,7 @@ def main():
     QGuiApplication.setDesktopFileName(APP_ID)
     app = QApplication(sys.argv)
     helpers.apply_app_look(app)
+    install_translation(app)
 
     lock = QLockFile(TEMP_LOCK_DIR)
     if not lock.tryLock(100):

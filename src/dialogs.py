@@ -6,9 +6,7 @@ from title_bars import DialogTitleBar
 from radio_button import RadioButton
 from window_shadow import WindowShadow
 from style import RADIO_COLORS, RAISED_BG_COLOR, WINDOW_RADIUS
-from config import (
-    ALARM_SOUNDS, APP_VERSION, BACKGROUND_SOUNDS, CHOICES, COPYRIGHT, DEFAULT_PREFERENCES, ICONS, NO_SOUND, REPO_URL
-    )
+from config import APP_VERSION, CHOICES, COPYRIGHT, DEFAULT_PREFERENCES, ICONS, REPO_URL
 
 from PyQt6.QtCore import Qt, QMargins, QPoint, QPointF, QRect, QSize, QUrl, pyqtSignal
 from PyQt6.QtGui import QColor, QDesktopServices, QIcon, QMouseEvent, QPainter
@@ -120,10 +118,10 @@ class JumpSlider(QSlider):
                                             event.buttons(), event.modifiers()))
 
 
-def default_first(keys: list[str], sounds: dict, default_key: str) -> list[str]:
+def default_first(keys: list[str], default_key: str) -> list[str]:
     """The default sound first, the rest by name"""
     rest = (key for key in keys if key != default_key)
-    return [default_key, *sorted(rest, key=lambda key: helpers.sound_label(key, sounds, NO_SOUND).casefold())]
+    return [default_key, *sorted(rest, key=lambda key: helpers.sound_label(key).casefold())]
 
 
 class SoundChoiceDialog(FramelessDialog):
@@ -131,8 +129,8 @@ class SoundChoiceDialog(FramelessDialog):
     and plays a preview; the volume is saved under volume_key, which the player follows by itself"""
     opened = pyqtSignal()
 
-    def __init__(self, parent: QWidget, prefs: Preferences, pref_key: str, volume_key: str, sounds: dict,
-                 keys: list[str], player: AlarmPlayer | BackgroundPlayer, default_key: str | None = None):
+    def __init__(self, parent: QWidget, prefs: Preferences, pref_key: str, volume_key: str, keys: list[str],
+                 player: AlarmPlayer | BackgroundPlayer, default_key: str | None = None):
         super().__init__(parent, prefs)
         self.pref_key = pref_key
         self.volume_key = volume_key
@@ -146,7 +144,7 @@ class SoundChoiceDialog(FramelessDialog):
         btn_group_layout.setContentsMargins(12, 10, 12, 16)
         btn_group_layout.setSpacing(1)
         for key in keys:
-            btn = RadioButton(helpers.sound_label(key, sounds, NO_SOUND, default_key=default_key), **RADIO_COLORS)
+            btn = RadioButton(helpers.sound_label(key, default_key=default_key), **RADIO_COLORS)
             btn.clicked.connect(lambda _checked, k=key: self.save_choice_and_play_preview(sound_key=k))
             self.btn_group.addButton(btn)
             btn_group_layout.addWidget(btn)
@@ -234,8 +232,7 @@ class ChooseAlarmSoundDialog(SoundChoiceDialog):
             parent, prefs,
             pref_key="alarm_sound",
             volume_key="alarm_volume",
-            sounds=ALARM_SOUNDS,
-            keys=default_first(CHOICES["alarm_sound"], ALARM_SOUNDS, default_key),
+            keys=default_first(CHOICES["alarm_sound"], default_key),
             player=AlarmPlayer(sound_key="", prefs=prefs),
             default_key=default_key,
         )
@@ -251,8 +248,7 @@ class ChooseBackgroundSoundDialog(SoundChoiceDialog):
             parent, prefs,
             pref_key="background_noise",
             volume_key="user_volume",
-            sounds=BACKGROUND_SOUNDS,
-            keys=default_first(CHOICES["background_noise"], BACKGROUND_SOUNDS, DEFAULT_PREFERENCES["background_noise"]),
+            keys=default_first(CHOICES["background_noise"], DEFAULT_PREFERENCES["background_noise"]),
             player=BackgroundPlayer(sound_key="", prefs=prefs),
         )
 
@@ -268,12 +264,12 @@ class ResetToDefaultConfirmationDialog(FramelessDialog):
     def __init__(self, parent: QWidget, prefs: Preferences):
         super().__init__(parent, prefs, width=320, height=260)
 
-        self.lbl = QLabel("Restore all preferences to their defaults?", self)
+        self.lbl = QLabel(self.tr("Restore all preferences to their defaults?"), self)
         self.lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl.setWordWrap(True)
 
-        self.yes_btn = QPushButton("Restore", self)
-        self.no_btn = QPushButton("Cancel", self)
+        self.yes_btn = QPushButton(self.tr("Restore"), self)
+        self.no_btn = QPushButton(self.tr("Cancel"), self)
         self.yes_btn.setObjectName("btn-action")
         self.no_btn.setObjectName("btn-action")
 
@@ -318,14 +314,15 @@ class AboutDialog(FramelessDialog):
         self.name_lbl = QLabel("Span", self)
         self.name_lbl.setObjectName("about-name")
         helpers.set_font_weight(self.name_lbl, 300)
-        self.description_lbl = QLabel("Time. Attention. Immersion", self)
+        #: The app's motto
+        self.description_lbl = QLabel(self.tr("Time. Attention. Immersion"), self)
         self.description_lbl.setObjectName("about-description")
         self.copyright_lbl = QLabel(COPYRIGHT, self)
         self.copyright_lbl.setObjectName("about-copyright")
         #* Lines the text up with the GitHub icon, which is a bit inside its button
         for label in (self.name_lbl, self.description_lbl, self.copyright_lbl):
             label.setIndent(ABOUT_TEXT_INDENT)
-        self.version_lbl = QLabel(f"Version {APP_VERSION}", self)
+        self.version_lbl = QLabel(self.tr("Version {}").format(APP_VERSION), self)
         self.version_lbl.setObjectName("about-version")
 
         self.github_btn = QPushButton(self)
@@ -333,7 +330,7 @@ class AboutDialog(FramelessDialog):
         self.github_btn.setIcon(QIcon(str(ICONS["github"])))
         self.github_btn.setIconSize(GITHUB_ICON_SIZE)
         self.github_btn.setFixedSize(GITHUB_BTN_SIZE, GITHUB_BTN_SIZE)
-        self.github_btn.setToolTip("View on GitHub")
+        self.github_btn.setToolTip(self.tr("View on GitHub"))
         self.github_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         #* Enter in the dialog shouldn't open the browser
         self.github_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)

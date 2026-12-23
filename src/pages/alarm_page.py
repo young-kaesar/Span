@@ -24,11 +24,13 @@ class AlarmPage(QWidget):
         self.alarm_page_timer = QTimer(self)
         self.alarm_page_timer.setInterval(1000)
 
-        self.current_time_txt = QLabel("Current time", self)
+        self.current_time_txt = QLabel(self.tr("Current time"), self)
         self.current_time_value = QLabel(self)
 
-        self.repeat_btn = self.make_alarm_button("Repeat", "restart_btn")
-        self.stop_btn = self.make_alarm_button("Stop", "stop_btn")
+        #: Starts the same timer again
+        self.repeat_btn = self.make_alarm_button(self.tr("Repeat"), "restart_btn")
+        #: Stops the alarm
+        self.stop_btn = self.make_alarm_button(self.tr("Stop"), "stop_btn")
 
         self.initUI()
 

@@ -9,11 +9,11 @@ from underline import Underline
 from time_entry import ENTER_KEYS, TimeEdit, to_time_text
 from style import SWITCH_COLORS
 from config import (
-    WARNING_OPTIONS, CUSTOM_WARNING, CUSTOM_WARNING_MIN, CUSTOM_WARNING_MAX, ALARM_SOUNDS, BACKGROUND_SOUNDS,
+    DEFAULT_PREFERENCES, WARNING_OPTIONS, CUSTOM_WARNING, CUSTOM_WARNING_MIN, CUSTOM_WARNING_MAX,
     NO_SOUND, PRESET_SLOTS, preset_time_key, preset_label_key
     )
 
-from PyQt6.QtCore import pyqtSignal, Qt
+from PyQt6.QtCore import QCoreApplication, pyqtSignal, Qt
 from PyQt6.QtWidgets import QWidget, QLineEdit, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QComboBox, QStyledItemDelegate
 
 
@@ -27,6 +27,8 @@ TITLE_WEIGHT = 700
 PREF_FIELD_WIDTH = 160
 PRESET_SLOT_SIDE_GAP = 1
 CUSTOM_WARNING_BOX_WIDTH = 64
+#* What the stylesheet puts around a combo box's text: padding, border and arrow
+COMBO_SIDES_WIDTH = 46
 SUB_OPTION_INDENT = 20
 ICON_SPACING = 2
 
@@ -56,7 +58,8 @@ class PreferencesDialog(FramelessDialog):
         self.warning_bfr_end = self.make_combo_box(key="warning_bfr_end", options=WARNING_OPTIONS)
         self.custom_warning_box = MinutesBox(CUSTOM_WARNING_MIN, CUSTOM_WARNING_MAX, width=CUSTOM_WARNING_BOX_WIDTH)
         self.custom_warning_box.valueChanged.connect(lambda value: self.prefs.set(key="custom_warning_min", value=value))
-        self.custom_warning_unit = QLabel("min")
+        #: Short for minutes, shown after a number
+        self.custom_warning_unit = QLabel(self.tr("min"))
         self.custom_warning_unit.setObjectName("pref-label")
         #* The row is dimmed unless "Custom" is picked, with these two hidden. They still take up
         #* their space, so the rows below don't move
@@ -76,8 +79,8 @@ class PreferencesDialog(FramelessDialog):
         self.play_only_row = QWidget()
         self.play_only_dim = helpers.make_dim_effect(self.play_only_row)
 
-        self.reset_prefs_btn = self.make_action_button("Restore defaults")
-        self.about_btn = self.make_action_button("About")
+        self.reset_prefs_btn = self.make_action_button(self.tr("Restore defaults"))
+        self.about_btn = self.make_action_button(self.tr("About"))
 
         self.alarm_sound_dialog = ChooseAlarmSoundDialog(self, prefs)
         self.background_sound_dialog = ChooseBackgroundSoundDialog(self, prefs)
@@ -103,24 +106,27 @@ class PreferencesDialog(FramelessDialog):
         body_layout.setContentsMargins(SIDE_MARGIN, 4, SIDE_MARGIN, SIDE_MARGIN)
         body_layout.setSpacing(ROW_SPACING)
 
-        body_layout.addWidget(self.make_title("Window"))
-        body_layout.addLayout(self.row("Minimize to tray when closed", None, self.close_to_tray_switch))
-        body_layout.addLayout(self.row("Automatically minimize when the timer starts or resumes", None, self.minimize_on_start_switch))
-        body_layout.addLayout(self.row("Show maximize window button", None, self.show_maximize_btn_switch))
+        #: Title of the preferences about the app's window
+        body_layout.addWidget(self.make_title(self.tr("Window")))
+        body_layout.addLayout(self.row(self.tr("Minimize to tray when closed"), None, self.close_to_tray_switch))
+        body_layout.addLayout(self.row(self.tr("Automatically minimize when the timer starts or resumes"), None, self.minimize_on_start_switch))
+        body_layout.addLayout(self.row(self.tr("Show maximize window button"), None, self.show_maximize_btn_switch))
 
         self.add_category_gap(body_layout)
-        body_layout.addWidget(self.make_title("Timer"))
-        body_layout.addLayout(self.row("Show preset times", None, self.show_presets_switch))
+        body_layout.addWidget(self.make_title(self.tr("Timer")))
+        body_layout.addLayout(self.row(self.tr("Show preset times"), None, self.show_presets_switch))
         body_layout.addWidget(self.preset_fields_row)
         body_layout.addLayout(self.row(
-            "Notify before the timer ends",
-            self.make_info_icon("Sends a notification with a sound this long before the timer ends"),
+            self.tr("Notify before the timer ends"),
+            self.make_info_icon(self.tr("Sends a notification with a sound this long before the timer ends")),
             self.warning_bfr_end,
         ))
         #* Indented under the combo box whose "Custom" item it belongs to
         custom_warning_layout = self.row(
-            "Custom time",
-            self.make_info_icon(f"In minutes, from {CUSTOM_WARNING_MIN} up to {CUSTOM_WARNING_MAX} (23h59min)"),
+            #: How long before the timer ends to notify
+            self.tr("Custom time"),
+            self.make_info_icon(
+                self.tr("In minutes, from {} up to {} (23h59min)").format(CUSTOM_WARNING_MIN, CUSTOM_WARNING_MAX)),
             self.custom_warning_box, self.custom_warning_unit,
             indent=SUB_OPTION_INDENT,
         )
@@ -129,13 +135,15 @@ class PreferencesDialog(FramelessDialog):
         body_layout.addWidget(self.custom_warning_row)
 
         self.add_category_gap(body_layout)
-        body_layout.addWidget(self.make_title("Sound"))
-        body_layout.addLayout(self.row("Alarm sound", None, self.change_alarm_btn))
-        body_layout.addLayout(self.row("Background sound", None, self.background_noise_btn))
+        body_layout.addWidget(self.make_title(self.tr("Sound")))
+        body_layout.addLayout(self.row(self.tr("Alarm sound"), None, self.change_alarm_btn))
+        body_layout.addLayout(self.row(self.tr("Background sound"), None, self.background_noise_btn))
         #* Indented under Background sound, the option it belongs to
         play_only_layout = self.row(
-            "Only play while the timer is running",
-            self.make_info_icon("Pauses along with the timer. Turn it off to keep the sound playing while Span is open"),
+            #: About the background sound
+            self.tr("Only play while the timer is running"),
+            self.make_info_icon(
+                self.tr("Pauses along with the timer. Turn it off to keep the sound playing while Span is open")),
             self.play_only_when_timer_on,
             indent=SUB_OPTION_INDENT,
         )
@@ -144,7 +152,7 @@ class PreferencesDialog(FramelessDialog):
         body_layout.addWidget(self.play_only_row)
 
         self.add_category_gap(body_layout)
-        body_layout.addWidget(self.make_title("General"))
+        body_layout.addWidget(self.make_title(self.tr("General")))
         #* One per line, starting where the rows above do
         for button in (self.reset_prefs_btn, self.about_btn):
             body_layout.addWidget(button, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -254,7 +262,6 @@ class PreferencesDialog(FramelessDialog):
     def make_combo_box(self, key: str, options: dict) -> QComboBox:
         combo = QComboBox()
         combo.setCursor(Qt.CursorShape.PointingHandCursor)
-        combo.setFixedWidth(65)
         #* The default list delegate draws items like a menu and ignores the stylesheet's ::item rules
         combo.setItemDelegate(QStyledItemDelegate(combo))
         #* The list opens in a window of its own, square and opaque: it would show behind the rounded corners
@@ -265,7 +272,11 @@ class PreferencesDialog(FramelessDialog):
 
         #* e.g. label="5 min" and value=5
         for label, value in options.items():
-            combo.addItem(label, value)
+            combo.addItem(QCoreApplication.translate("WarningOptions", label), value)
+        #* Fits the longest option in any language. The stylesheet has a minimum, enough for English
+        combo.ensurePolished()
+        longest = max(combo.fontMetrics().horizontalAdvance(combo.itemText(i)) for i in range(combo.count()))
+        combo.setFixedWidth(longest + COMBO_SIDES_WIDTH)
 
         self.select_combo_value(combo, key)
         combo.activated.connect(lambda index: self.prefs.set(key=key, value=combo.itemData(index)))
@@ -309,18 +320,22 @@ class PreferencesDialog(FramelessDialog):
 
 
     def make_preset_label_field(self, n: int) -> QLineEdit:
-        field = self.make_pref_field(self.prefs.get(key=preset_label_key(n)))
+        field = self.make_pref_field(helpers.preset_label(self.prefs, n))
         field.editingFinished.connect(lambda: self.save_preset_label(n))
         return field
 
 
-    #* Puts the stripped text back in the field, so stray whitespace never lingers
+    #* Puts the stripped text back in the field, so stray whitespace never lingers.
+    #* A default label is saved in English, so it still follows the system's language
     def save_preset_label(self, n: int) -> None:
         field = self.preset_time_labels[n]
         label = field.text().strip()
         field.setText(label)
         field.setCursorPosition(0)
-        self.prefs.set(key=preset_label_key(n), value=label)
+        key = preset_label_key(n)
+        if label == helpers.default_preset_label(n):
+            label = DEFAULT_PREFERENCES[key]
+        self.prefs.set(key=key, value=label)
 
 
     def set_presets_editable(self, editable: bool) -> None:
@@ -344,7 +359,7 @@ class PreferencesDialog(FramelessDialog):
 
         for n in PRESET_SLOTS:
             self.preset_time_fields[n].setText(self.prefs.get(key=preset_time_key(n)))
-            self.preset_time_labels[n].setText(self.prefs.get(key=preset_label_key(n)))
+            self.preset_time_labels[n].setText(helpers.preset_label(self.prefs, n))
             self.preset_time_labels[n].setCursorPosition(0)
         self.refresh_custom_warning_controls()
         self.refresh_change_alarm_btn()
@@ -354,7 +369,7 @@ class PreferencesDialog(FramelessDialog):
 
 
     def refresh_change_alarm_btn(self) -> None:
-        self.change_alarm_btn.setText(helpers.sound_label(self.prefs.get(key="alarm_sound"), ALARM_SOUNDS, NO_SOUND))
+        self.change_alarm_btn.setText(helpers.sound_label(self.prefs.get(key="alarm_sound")))
 
 
     #* The box keeps its value while something else is picked
@@ -368,7 +383,7 @@ class PreferencesDialog(FramelessDialog):
 
     def refresh_background_noise_controls(self) -> None:
         noise = self.prefs.get(key="background_noise")
-        self.background_noise_btn.setText(helpers.sound_label(noise, BACKGROUND_SOUNDS, NO_SOUND))
+        self.background_noise_btn.setText(helpers.sound_label(noise))
         #* Like the preset fields while presets are off: the switch keeps its value, it just can't be
         #* changed. The effect is only switched on while dimmed, so at rest the row renders directly
         has_noise = noise != NO_SOUND

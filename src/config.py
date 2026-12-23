@@ -2,7 +2,7 @@ import getpass
 import os
 import re
 from pathlib import Path
-from PyQt6.QtCore import QDir
+from PyQt6.QtCore import QDir, QT_TRANSLATE_NOOP
 
 #* Must match the installed launcher's file name (span.desktop): it's how the desktop finds the app's
 #* name and icon, for the taskbar on Wayland and for notifications
@@ -11,7 +11,7 @@ APP_ID = "span"
 #* Shown in the About dialog
 APP_VERSION = "1.0.0"
 COPYRIGHT = "Copyright © 2026 young-kaesar"
-REPO_URL = "https://github.com/young-kaesar/timer"
+REPO_URL = "https://github.com/young-kaesar/Span"
 
 #* One instance per user, not per computer: on Linux everyone shares the same temp folder.
 #* Windows has no getuid
@@ -29,6 +29,10 @@ NOTIFICATION_DIR = BASE_DIR / "static" / "audio" / "notification"
 ICONS_PATH = BASE_DIR / "static" / "images" / "icons"
 #* Bundled so the app looks the same on any system (SIL Open Font License, see Inter-LICENSE.txt)
 FONT_PATH = BASE_DIR / "static" / "fonts" / "InterVariable.ttf"
+TRANSLATIONS_DIR = BASE_DIR / "translations"
+
+#* QT_TRANSLATE_NOOP only marks a text for translation, it stays in English here. It's translated when
+#* shown, under the same context: "Presets", "WarningOptions" or "Sounds"
 
 DEFAULT_PREFERENCES = {
     "close_to_tray": True,
@@ -37,11 +41,14 @@ DEFAULT_PREFERENCES = {
 
     "show_presets": False,
     "preset_time_01": "00:30:00",
-    "preset_label_01": "Quick",
+    #: A short focus session
+    "preset_label_01": QT_TRANSLATE_NOOP("Presets", "Quick"),
     "preset_time_02": "01:00:00",
-    "preset_label_02": "Intermediate",
+    #: A medium focus session, between Quick and Deep
+    "preset_label_02": QT_TRANSLATE_NOOP("Presets", "Intermediate"),
     "preset_time_03": "03:00:00",
-    "preset_label_03": "Deep",
+    #: A long session of deep focus
+    "preset_label_03": QT_TRANSLATE_NOOP("Presets", "Deep"),
 
     "warning_bfr_end": 0,
     "custom_warning_min": 1,
@@ -78,11 +85,13 @@ CUSTOM_WARNING_MAX = 24 * 60 - 1
 
 #* Used to create the warning bfr alarm combo box and transfer its value to the users's .ini file
 WARNING_OPTIONS = {
-    "Off": 0,
-    "5 min": 5,
-    "10 min": 10,
-    "20 min": 20,
-    "Custom": CUSTOM_WARNING,
+    #: No notification before the timer ends
+    QT_TRANSLATE_NOOP("WarningOptions", "Off"): 0,
+    QT_TRANSLATE_NOOP("WarningOptions", "5 min"): 5,
+    QT_TRANSLATE_NOOP("WarningOptions", "10 min"): 10,
+    QT_TRANSLATE_NOOP("WarningOptions", "20 min"): 20,
+    #: A time chosen by the user
+    QT_TRANSLATE_NOOP("WarningOptions", "Custom"): CUSTOM_WARNING,
 }
 
 #* The dialogs list them by name, not in this order
@@ -106,6 +115,18 @@ BACKGROUND_SOUNDS = {
     "background3": BACKGROUND_DIR / "rain.ogg",
 }
 
+SOUND_NAMES = {
+    #: No sound
+    NO_SOUND: QT_TRANSLATE_NOOP("Sounds", "None"),
+    "alarm1": QT_TRANSLATE_NOOP("Sounds", "Gentle Reminder"),
+    #: The chime heard inside an airplane
+    "alarm2": QT_TRANSLATE_NOOP("Sounds", "Airplane Cabin"),
+    "alarm3": QT_TRANSLATE_NOOP("Sounds", "Kalimba Melody"),
+    "alarm4": QT_TRANSLATE_NOOP("Sounds", "Marimba Ringtone"),
+    "background1": QT_TRANSLATE_NOOP("Sounds", "Brown Noise"),
+    "background2": QT_TRANSLATE_NOOP("Sounds", "Deep Space"),
+    "background3": QT_TRANSLATE_NOOP("Sounds", "Rain"),
+}
 
 CHOICES = {
     "warning_bfr_end": list(WARNING_OPTIONS.values()),

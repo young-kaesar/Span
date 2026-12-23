@@ -6,7 +6,7 @@ from background_audio import BackgroundPlayer
 from hover_glow import HoverGlow
 from preset_button import PresetButton
 from time_entry import DigitSlot, TimeEntry, to_digits, total_seconds, MAX_SECONDS
-from config import APP_ID, CUSTOM_WARNING, ICONS, PRESET_SLOTS, preset_time_key, preset_label_key
+from config import APP_ID, CUSTOM_WARNING, ICONS, PRESET_SLOTS, preset_time_key
 
 from PyQt6.QtGui import QIcon, QShortcut, QKeySequence
 from PyQt6.QtCore import QTime, QTimer, pyqtSignal, Qt, QSize, QPropertyAnimation, QEasingCurve
@@ -214,7 +214,7 @@ class TimerPage(QWidget):
     def refresh_preset_buttons(self) -> None:
         for n, button in self.preset_buttons.items():
             time = self.prefs.get(key=preset_time_key(n))
-            label = self.prefs.get(key=preset_label_key(n))
+            label = helpers.preset_label(self.prefs, n)
             if len(label) > PRESET_LABEL_MAX_CHARS:
                 label = f"{label[:PRESET_LABEL_MAX_CHARS]}..."
             button.setText(f"{time}\n{label}")
@@ -354,8 +354,9 @@ class TimerPage(QWidget):
 
 
     def play_warning_notif(self) -> None:
-        title = "Timer ending soon"
-        text = f"{self.warning_bfr_end} minute{'' if self.warning_bfr_end == 1 else 's'} left"
+        title = self.tr("Timer ending soon")
+        #* "min" has no plural to deal with in each language
+        text = self.tr("{} min left").format(self.warning_bfr_end)
         timeout_ms = 4500
 
         self.background_noise.duck("warning")
