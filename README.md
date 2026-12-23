@@ -4,7 +4,7 @@
 
 <h1 align="center">Span</h1>
 
-Span is a simple, minimalist focus timer. It doesn't use the pomodoro technique. You choose how long you want to focus, start the timer and get on with it.
+Span is a simple, minimalist focus timer. It doesn't aim for pomodoro technique. You choose how long you want to focus, start the timer and get on with it.
 
 <p align="center">
   <img src="static/images/screenshots/timer.png" width="55%" alt="Span's timer, ready to set">
