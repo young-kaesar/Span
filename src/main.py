@@ -104,6 +104,8 @@ class Base(QWidget):
             self.preferences_dialog.disable_tray_switch(self.tr("No system tray available on this desktop"))
 
         #* Every way of quitting (close button, tray menu, logout) passes through aboutToQuit
+        #* Straight on the player: there's no time left for a fade
+        QApplication.instance().aboutToQuit.connect(self.timer_page.background_noise.player.close_output)
         QApplication.instance().aboutToQuit.connect(self.save_window_geometry)
         QApplication.instance().aboutToQuit.connect(self.settings.sync)
 
@@ -218,8 +220,6 @@ class Base(QWidget):
             event.ignore()
             self.hide_to_tray()
             return
-        #* Straight on the player: the app is quitting, there's no time left for a fade
-        self.timer_page.background_noise.player.close_output()
         super().closeEvent(event)
 
     #> ――――――――――――――― SYSTEM TRAY ―――――――――――――――

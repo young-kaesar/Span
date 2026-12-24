@@ -1,5 +1,5 @@
 from PyQt6.QtCore import QObject, QUrl
-from PyQt6.QtMultimedia import QAudioOutput, QMediaPlayer, QSoundEffect
+from PyQt6.QtMultimedia import QAudioOutput, QMediaDevices, QMediaPlayer, QSoundEffect
 from config import ALARM_SOUNDS, NOTIFICATION_SOUND, PREVIEW_LOOP
 from loop_player import LoopPlayer
 
@@ -25,12 +25,20 @@ class AlarmPlayer(QObject):
         self.apply_volume()
         self.set_sound(sound_key)
 
+        #* QAudioOutput stays on the output it started with, even after headphones are plugged in
+        self.devices = QMediaDevices(self)
+        self.devices.audioOutputsChanged.connect(self.follow_default_device)
+
         self.prefs.changed_signal.connect(self.on_pref_changed)
 
 
     def on_pref_changed(self, key: str, _value) -> None:
         if key == "alarm_volume":
             self.apply_volume()
+
+
+    def follow_default_device(self) -> None:
+        self.output.setDevice(QMediaDevices.defaultAudioOutput())
 
 
     def apply_volume(self) -> None:

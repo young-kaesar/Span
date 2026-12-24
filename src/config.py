@@ -10,7 +10,7 @@ from PyQt6.QtCore import QDir, QT_TRANSLATE_NOOP
 APP_ID = "span"
 
 #* Shown in the About dialog
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 COPYRIGHT = "Copyright © 2026 young-kaesar"
 REPO_URL = "https://github.com/young-kaesar/Span"
 
